@@ -20,4 +20,4 @@ for src in ("google", "microsoft"):
         n_diff += not ok
         print(f"{src:10} {k:26} {e:>10} {got:>10g} {got - e:>+10.4g}  {'SAME' if ok else 'DIFF'}")
 print(f"{n_diff} differences. Likely cause: implementation choices in spec 4.4 steps 3 and 5 "
-      "(anchor point, density counting itself and all footprints); also the Microsoft release.")
+      "(anchor point, density counting itself and all footprints).")

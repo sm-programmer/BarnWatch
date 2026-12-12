@@ -1,0 +1,76 @@
+{
+  "google": {
+    "status": "CHECKED",
+    "checks": {
+      "buildings": {
+        "viewer": 251,
+        "summary": 251,
+        "pass": true
+      },
+      "groups_A": {
+        "viewer": 11,
+        "summary": 11,
+        "pass": true
+      },
+      "groups_B": {
+        "viewer": 155,
+        "summary": 155,
+        "pass": true
+      },
+      "groups_other": {
+        "viewer": 5,
+        "summary": 5,
+        "pass": true
+      },
+      "unique_ids": {
+        "pass": true
+      },
+      "no_empty_geometry": {
+        "empty": 0,
+        "pass": true
+      },
+      "centroids_in_box_plus_50m": {
+        "outside": 0,
+        "pass": true
+      }
+    },
+    "pass": true
+  },
+  "microsoft": {
+    "status": "CHECKED",
+    "checks": {
+      "buildings": {
+        "viewer": 352,
+        "summary": 352,
+        "pass": true
+      },
+      "groups_A": {
+        "viewer": 19,
+        "summary": 19,
+        "pass": true
+      },
+      "groups_B": {
+        "viewer": 228,
+        "summary": 228,
+        "pass": true
+      },
+      "groups_other": {
+        "viewer": 4,
+        "summary": 4,
+        "pass": true
+      },
+      "unique_ids": {
+        "pass": true
+      },
+      "no_empty_geometry": {
+        "empty": 0,
+        "pass": true
+      },
+      "centroids_in_box_plus_50m": {
+        "outside": 0,
+        "pass": true
+      }
+    },
+    "pass": true
+  }
+}

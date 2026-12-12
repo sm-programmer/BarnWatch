@@ -1,0 +1,81 @@
+{
+  "run_date": "2026-12-12",
+  "config_sha256": "bf3635d5d4e258f5046fa2f88503e51a70a06d6e4d83e874271d2cf021440eef",
+  "box_wgs84": {
+    "south": -24.7,
+    "west": -54.34,
+    "north": -24.25,
+    "east": -53.85
+  },
+  "crs": "EPSG:5880",
+  "example_point": {
+    "lat": -24.475,
+    "lon": -54.095
+  },
+  "example_point_is_box_centre": true,
+  "releases": {
+    "google": "Google Open Buildings v3",
+    "microsoft": "Microsoft GlobalML Building Footprints, release 2026-02-03",
+    "worldcover": "ESA WorldCover v200"
+  },
+  "rule_summary": [
+    "Candidate: building footprint, area 600-4000 m2, aspect ratio at least 5, width 8-25 m (minimum rotated rectangle).",
+    "Excluded: WorldCover class 50 (built-up) at the footprint point, and footprints with more than 40 same-source footprints per km2 within 500 m.",
+    "Groups: candidates within 60 m (centroid distance) are connected.",
+    "Tier A: 3 or more buildings, orientations within 10 degrees, areas within 30%. Tier B: 1 or 2 buildings. Other: 3 or more that fail Tier A.",
+    "Each source is analysed separately and not deduplicated."
+  ],
+  "sources": {
+    "google": {
+      "footprints_in_box": 117604,
+      "removed_builtup": 64876,
+      "removed_density": 102970,
+      "removed_union": 106026,
+      "after_exclusions": 11578,
+      "candidates": 251,
+      "groups_total": 171,
+      "groups_A": 11,
+      "groups_B": 155,
+      "groups_other": 5,
+      "whole_box_density_per_km2": 47.498,
+      "area_gt_3500_count": 3,
+      "area_gt_3500_share": 0.012,
+      "width_p10_m": 9.89,
+      "width_median_m": 13.24,
+      "width_p90_m": 21.07
+    },
+    "microsoft": {
+      "footprints_in_box": 68632,
+      "removed_builtup": 37460,
+      "removed_density": 50313,
+      "removed_union": 54739,
+      "after_exclusions": 13893,
+      "candidates": 352,
+      "groups_total": 251,
+      "groups_A": 19,
+      "groups_B": 228,
+      "groups_other": 4,
+      "whole_box_density_per_km2": 27.719,
+      "area_gt_3500_count": 9,
+      "area_gt_3500_share": 0.0256,
+      "width_p10_m": 10.32,
+      "width_median_m": 14.18,
+      "width_p90_m": 21.61
+    }
+  },
+  "precision": {
+    "status": "NOT_MEASURED",
+    "value": null,
+    "n": null,
+    "rule_met": null
+  },
+  "evidence": {
+    "cross_source_agreement": "NOT_RUN",
+    "ibge_ppm_join": "NOT_RUN"
+  },
+  "licences": {
+    "google": "UNVERIFIED",
+    "microsoft": "UNVERIFIED",
+    "worldcover": "UNVERIFIED"
+  }
+}

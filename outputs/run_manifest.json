@@ -1,0 +1,83 @@
+{
+  "timestamp": "2026-12-12T23:08:40+00:00",
+  "config_sha256": "bf3635d5d4e258f5046fa2f88503e51a70a06d6e4d83e874271d2cf021440eef",
+  "box_wgs84": {
+    "south": -24.7,
+    "west": -54.34,
+    "north": -24.25,
+    "east": -53.85
+  },
+  "box_area_km2": 2475.952,
+  "crs": "EPSG:5880",
+  "sources": {
+    "google": {
+      "asset": "GOOGLE/Research/open-buildings/v3/polygons",
+      "release": "v3",
+      "confidence": "assumed 1.0 for all rows; the export has no confidence column",
+      "load_counts": {
+        "rows_read": 117843,
+        "duplicate_ids_dropped": 239,
+        "unique": 117604,
+        "null_geometry": 0,
+        "confidence": "assumed 1.0 for all rows; the export has no confidence column",
+        "input": 117604,
+        "skipped_bad_geometry_disjoint": 0,
+        "dropped_empty_after_clip": 0,
+        "in_box": 117604
+      },
+      "step_counts": {
+        "footprints_in_box": 117604,
+        "removed_builtup": 64876,
+        "removed_density": 102970,
+        "removed_union": 106026,
+        "after_exclusions": 11578,
+        "candidates": 251
+      }
+    },
+    "microsoft": {
+      "manifest_url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv",
+      "quadkeys": [
+        "210310032",
+        "210310033",
+        "210310210",
+        "210310211"
+      ],
+      "release": "2026-02-03",
+      "upload_date": "2026-02-23",
+      "load_counts": {
+        "lines_parsed": 410294,
+        "input": 410294,
+        "skipped_bad_geometry_disjoint": 7,
+        "dropped_empty_after_clip": 341655,
+        "in_box": 68632
+      },
+      "step_counts": {
+        "footprints_in_box": 68632,
+        "removed_builtup": 37460,
+        "removed_density": 50313,
+        "removed_union": 54739,
+        "after_exclusions": 13893,
+        "candidates": 352
+      }
+    }
+  },
+  "libraries": {
+    "geopandas": "1.2.1",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pyyaml": "6.0.4",
+    "requests": "2.34.2",
+    "mercantile": "1.2.1",
+    "earthengine-api": "1.7.56",
+    "pyarrow": "26.0.1",
+    "matplotlib": "3.11.2"
+  },
+  "outputs": {
+    "outputs/t3_source_summary.csv": "a4d8206f1380a2162c91ee19ef1101b1daeaf94536f730a31684889b8f1ed01f",
+    "outputs/overlay_google.png": "51879c9362e1f23af59eaf1a6ddc9a1caea631ec7cebd87b0c3c85954d26b74a",
+    "outputs/overlay_microsoft.png": "11cae9eb5863494fd5bbea68d4d6d611da67c64389509c94b977154fab711af9"
+  }
+}
