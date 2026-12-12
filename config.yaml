@@ -1,0 +1,6 @@
+box_wgs84: {south: -24.70, west: -54.34, north: -24.25, east: -53.85}
+crs: EPSG:5880
+barn_like: {area_m2: [600, 4000], aspect_ratio_min: 5, width_m: [8, 25]}
+exclude: {worldcover_class: 50, density_per_km2_gt: 40, density_radius_m: 500}
+cluster_distance_m: 60
+tier_A: {min_buildings: 3, max_orientation_diff_deg: 10, max_area_ratio: 1.30}

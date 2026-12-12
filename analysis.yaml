@@ -1,0 +1,4 @@
+grid_size_m: 10000
+grid_origin_m: [0, 0]
+suppress_below: 3
+example_point: null        # null = box centre; set lat/lon only by human
