@@ -1,0 +1,11 @@
+{
+  "note": "Earlier exploratory run. Differences are reported, never fixed or tuned.",
+  "google": {"footprints_in_box": 117604, "after_exclusions": 11553, "candidates": 254,
+             "groups_A": 11, "groups_B": 158, "groups_other": 16,
+             "whole_box_density_per_km2": 47.498, "area_gt_3500_count": 3, "area_gt_3500_share": 0.0118,
+             "width_p10_m": 9.92, "width_median_m": 13.52, "width_p90_m": 21.07},
+  "microsoft": {"footprints_in_box": 68606, "after_exclusions": 13869, "candidates": 361,
+                "groups_A": 18, "groups_B": 233, "groups_other": 20,
+                "whole_box_density_per_km2": 27.709, "area_gt_3500_count": 9, "area_gt_3500_share": 0.0249,
+                "width_p10_m": 10.30, "width_median_m": 14.20, "width_p90_m": 21.61}
+}
