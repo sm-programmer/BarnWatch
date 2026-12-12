@@ -4,90 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Farm Finder</title>
-<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
   <div class="title">
     <h1>Farm Finder</h1>
-    <span class="subtitle">Candidate barn footprints, western Parana, Brazil</span>
+    <span class="subtitle">Disease spread risk for livestock barns in Brazil</span>
   </div>
-  <div class="topright">
-    <span class="rundate mono" id="run-date"></span>
-    <span class="mode-tag" id="mode-tag" hidden>RESTRICTED DEMO MODE, precise locations</span>
-    <a class="mode-link" id="mode-link" href="?"></a>
+  <div class="search" role="search">
+    <svg class="sicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search a county or CEP (e.g. Toledo, 85900-000)" aria-label="Search a county or CEP">
+    <ul id="suggest" class="suggest" role="listbox" hidden></ul>
   </div>
 </header>
-<div class="status" id="status" role="status"></div>
+<div class="status" id="status" role="status">Threat levels are estimates from barn layout and density. They do not confirm disease.</div>
 
-<div id="map" class="z-low" aria-label="Map of the study box"></div>
+<div id="map" aria-label="Satellite map of Brazil"></div>
 
 <button class="panel-toggle" id="panel-toggle" aria-controls="panel" aria-expanded="false">Panel</button>
 
 <aside class="panel" id="panel">
-  <section class="sec" id="sec-query">
-    <h2>Query</h2>
-    <div id="query-on">
-      <div class="pointline">
-        <span class="label" id="point-label">Example point</span>
-        <span class="mono" id="point-coords"></span>
-      </div>
-      <label class="slider">
-        <span class="label">Radius</span>
-        <input type="range" id="radius" min="1" max="30" step="1" value="10">
-        <span class="mono radius-val"><span id="radius-val">10</span> km</span>
-      </label>
-      <div class="queryfoot">
-        <span class="hint">Click empty map to move the point.</span>
-        <button class="btn" id="reset">Reset</button>
-      </div>
-    </div>
-    <p class="hint" id="query-off" hidden>Precise query is available in restricted demo mode.</p>
+  <section class="sec" id="view-start">
+    <h2>Pick a county to begin</h2>
+    <p class="lead">Search any county or CEP in Brazil, or open one of the counties with mapped barns.</p>
+    <ul class="clist" id="county-list"></ul>
+    <p class="hint" id="coverage-note"></p>
   </section>
 
-  <section class="sec" id="sec-results">
-    <h2 id="results-title">Results</h2>
-    <div class="notes" id="result-notes"></div>
-    <div class="cols" id="cols"></div>
-    <div id="table-wrap">
-      <div class="scroll"><table class="results" id="results">
-        <thead><tr>
-          <th data-k="source" aria-label="Source"></th>
-          <th data-k="tier">Tier</th>
-          <th data-k="area" class="num">Area m2</th>
-          <th data-k="aspect" class="num">Aspect</th>
-          <th data-k="dist" class="num">Dist. km</th>
-        </tr></thead>
-        <tbody id="rows"></tbody>
-      </table></div>
-      <button class="btn wide" id="download">Download results CSV</button>
-    </div>
-    <div id="cell-info"></div>
+  <section class="sec" id="view-county" hidden>
+    <button class="back" id="back">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      All counties
+    </button>
+    <h2 class="cname" id="cname"></h2>
+    <div id="county-body"></div>
   </section>
 
-  <section class="sec" id="sec-layers">
-    <h2>Layers</h2>
-    <div class="toggles" id="source-toggles"></div>
-    <div class="toggles" id="tier-toggles"></div>
+  <section class="sec" id="sec-sim">
+    <h2>Outbreak drill</h2>
+    <p class="hint" id="sim-hint">Place a hypothetical outbreak to see which barns fall in the 3 km protection zone and the 10 km surveillance zone.</p>
+    <div class="simbtns">
+      <button class="btn primary" id="sim">Place outbreak</button>
+      <button class="btn" id="sim-clear" hidden>Clear</button>
+    </div>
+    <div id="sim-out"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Threat level</h2>
     <div class="legend" id="legend"></div>
-    <p class="hint">Sources are not deduplicated. No combined total is shown.</p>
+    <p class="hint">Zoom in to see barns in 3D. Right-drag or Ctrl-drag to tilt and rotate.</p>
   </section>
-
-  <details class="sec" id="sec-method">
-    <summary><h2>Method</h2></summary>
-    <ul class="method" id="method"></ul>
-  </details>
 </aside>
 
-<div class="card" id="card" hidden>
+<article class="card" id="card" hidden aria-live="polite">
   <button class="close" id="card-close" aria-label="Close">
     <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
   </button>
   <div id="card-body"></div>
-</div>
+</article>
 
-<script src="vendor/leaflet.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/proj4.js"></script>
 <script src="format.js"></script>
 <script src="query.js"></script>

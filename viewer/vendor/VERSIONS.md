@@ -2,7 +2,8 @@
 
 | File | Library | Version | Licence | Source |
 |---|---|---|---|---|
-| leaflet.js, leaflet.css | Leaflet | 1.9.4 (header: "Leaflet 1.9.4+v1.d15112c") | BSD 2-Clause (LICENSE-leaflet.txt, first line) | https://github.com/Leaflet/Leaflet/releases/download/v1.9.4/leaflet.zip; licence from tag v1.9.4 |
-| proj4.js | proj4js | 2.12.1 (package.json "version") | MIT (LICENSE-proj4.md, "Permission is hereby granted" text) | https://registry.npmjs.org/proj4/-/proj4-2.12.1.tgz (dist/proj4.js) |
+| maplibre-gl.js, maplibre-gl.css | MapLibre GL JS | 5.24.1 (latest 5.x on npm; 6.x ships only ES modules) | BSD 3-Clause (LICENSE-maplibre.txt) | https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-5.24.1.tgz |
+| proj4.js | proj4js | 2.12.1 (package.json "version") | MIT (LICENSE-proj4.md) | https://registry.npmjs.org/proj4/-/proj4-2.12.1.tgz |
 
-Leaflet marker images are not vendored: the viewer draws no default markers.
+Runtime services (need internet): Esri World Imagery and World Boundaries and Places tiles,
+IBGE boundary API (counties outside Parana), ViaCEP (CEP lookup).

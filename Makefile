@@ -21,6 +21,7 @@ viewer-test:
 	$(PY) -m pytest -x -q tests/test_viewer_data.py tests/test_query_parity.py tests/test_smoke.py
 
 viewer-serve:
+	$(PY) scripts/build_app_data.py
 	cd viewer && ../$(PY) -m http.server 8000
 
 all: test candidates check-regression viewer-data viewer-test

@@ -34,21 +34,42 @@ python -m venv .venv
 .venv/Scripts/earthengine authenticate
 set EE_PROJECT=awesome-flash-510515-b6
 make all            # or run the commands in the Makefile one by one
-make viewer-serve   # then open http://localhost:8000/?mode=restricted
+.venv/Scripts/python scripts/build_app_data.py
+make viewer-serve   # then open http://localhost:8000/
 ```
 
 `make` targets: `test`, `candidates`, `check-regression`, `viewer-data`, `viewer-test`, `viewer-serve`, `all`.
 
 The pipeline runs in three stages: `scripts/run_pipeline.py load`, then `worldcover` (cached and resumable), then `candidates`.
 
-## Viewer
+## Explorer app
 
-The viewer is a static page built with HTML, CSS and vanilla JS. Leaflet 1.9.4 and proj4js 2.12.1 are vendored in `viewer/vendor/`, so it works offline. It has no basemap.
+The explorer is a static page built with HTML, CSS and vanilla JS. MapLibre GL JS 5.24.1 and proj4js 2.12.1 are vendored in `viewer/vendor/`. It needs internet access for satellite imagery, county boundaries outside Parana, and CEP lookup.
 
-- **Public mode (default).** Shows a 10 km grid choropleth, one source at a time. Cells with fewer than 3 candidates are suppressed. Simple suppression does not defend against differencing.
-- **Restricted demo mode (`?mode=restricted`).** Shows precise footprints, the radius query and a detail card. It needs the gitignored files in `viewer/data/restricted/`.
+- **Starting view.** A satellite globe of Brazil. Users search any of the 5,571 counties by name, or look up a CEP through ViaCEP. They can also open one of the 10 counties with mapped barns.
+- **Barns.** The two footprint sources are merged into one set of 498 structures, with 105 duplicates removed. Each structure is drawn in 3D: walls from the real footprint and a stepped gable roof coloured by threat level.
+- **Data cards.** Each structure has its own card showing its threat level (Low, Moderate, High or Severe, with a score out of 100), the reasons for the level, diseases to watch, neighbourhood counts and measurements.
+- **Threat level.** A layout-based spread-risk score, built from percentile ranks of five factors:
 
-The split between the two modes is a proposed safeguard, not an established standard.
+  | Factor | Weight |
+  |---|---|
+  | Barns within 3 km | 30% |
+  | Barns within 10 km | 20% |
+  | Barn roof area within 3 km | 20% |
+  | Group size | 15% |
+  | Closeness of the nearest barn | 15% |
+
+  The score is an estimate, not observed disease. The app says so in the status strip and on every card.
+- **Outbreak drill.** Users place a hypothetical outbreak to see the barns inside its 3 km protection zone and 10 km surveillance zone.
+
+Source credits sit behind the map's "i" button. The footprint licences (CC BY 4.0 and ODbL) and the imagery terms require them.
+
+Deep links for demos:
+- `?county=<IBGE id>`
+- `?barn=<id>`
+- `?drill=<lon>,<lat>`
+
+Rebuild the app data with `scripts/build_app_data.py` after `scripts/build_viewer_data.py`.
 
 The EPSG:5880 definition in proj4js was checked against pyproj on 5 points. The largest difference was below 0.0001 m.
 

@@ -34,7 +34,7 @@ def status(url):
 def test_page_assets(server):
     html = (ROOT / "viewer/index.html").read_text()
     refs = re.findall(r'(?:src|href)="([^"?#][^"]*\.(?:js|css))"', html)
-    assert {"vendor/leaflet.js", "vendor/proj4.js", "query.js", "format.js", "app.js", "style.css"} <= set(refs)
+    assert {"vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/proj4.js", "query.js", "format.js", "app.js", "style.css"} <= set(refs)
     for ref in ["", *refs]:
         assert status(server + ref) == 200, ref
 
@@ -42,5 +42,7 @@ def test_page_assets(server):
 def test_data_files(server):
     real_or_skip()
     for ref in ["data/summary.json", "data/INTEGRITY.json", "data/public/grid.json",
-                "data/restricted/candidates_google.geojson", "data/restricted/candidates_microsoft.geojson"]:
+                "data/restricted/candidates_google.geojson", "data/restricted/candidates_microsoft.geojson",
+                *[f"data/app/{f}" for f in ("structures.geojson", "walls.geojson", "roofs.geojson", "meta.json",
+                  "counties_analysed.json", "municipios.json", "br_states.geojson", "pr_counties.geojson")]]:
         assert status(server + ref) == 200, ref
