@@ -48,7 +48,7 @@ The explorer is a static page built with HTML, CSS and vanilla JS. MapLibre GL J
 
 - **Starting view.** A satellite globe of Brazil. Users search any of the 5,571 counties by name, or look up a CEP through ViaCEP. They can also open one of the 10 counties with mapped barns.
 - **Barns.** The two footprint sources are merged into one set of 498 structures, with 105 duplicates removed. Each structure is drawn in 3D: walls from the real footprint and a stepped gable roof coloured by threat level.
-- **Data cards.** Each structure has its own card showing its threat level (Low, Moderate, High or Severe, with a score out of 100), the reasons for the level, diseases to watch, neighbourhood counts and measurements.
+- **Data cards.** Each structure has its own card showing its threat level (Low, Moderate, High or Severe, with a score out of 100), a breakdown of the six risk factors behind the level (including barn size), a likely housing type inferred from shape, the diseases that type carries with dated outbreak records and distances, neighbourhood counts and measurements.
 - **Threat level.** A layout-based spread-risk score, built from percentile ranks of five factors:
 
   | Factor | Weight |
@@ -60,7 +60,7 @@ The explorer is a static page built with HTML, CSS and vanilla JS. MapLibre GL J
   | Closeness of the nearest barn | 15% |
 
   The score is an estimate, not observed disease. The app says so in the status strip and on every card.
-- **Outbreak drill.** Users place a hypothetical outbreak to see the barns inside its 3 km protection zone and 10 km surveillance zone.
+- **Outbreak scenario.** Users pick a site for a hypothetical confirmed case. The app draws the 3 km protection zone and 10 km surveillance zone used in the official response, counts the barns and housing area inside each, and lists the closest farms to visit first.
 
 Source credits sit behind the map's "i" button. The footprint licences (CC BY 4.0 and ODbL) and the imagery terms require them.
 

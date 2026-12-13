@@ -8,7 +8,7 @@ from conftest import ROOT
 APP = ROOT / "viewer" / "data" / "app"
 FIELDS = {"id", "level", "score", "county", "county_id", "group_id", "group_size", "pattern", "area_m2",
           "length_m", "width_m", "orientation_deg", "n1", "n3", "n10", "area3_m2", "nearest_m", "lat", "lon",
-          "x_m", "y_m", "reasons"}
+          "x_m", "y_m", "pct", "score_pct", "housing"}
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +29,10 @@ def test_structures(app):
         assert "source" not in p and not p["id"].startswith(("g_", "m_"))
         want = next(l for l in ("Severe", "High", "Moderate", "Low") if p["score"] >= cuts[l])
         assert p["level"] == want and 0 <= p["score"] <= 100
-        assert p["reasons"] and all(isinstance(r, str) for r in p["reasons"])
+        assert set(p["pct"]) == set(app["meta.json"]["weights"]) and all(0 <= v <= 1 for v in p["pct"].values())
+        assert p["housing"] in ("poultry", "pig", "unclear")
+    assert abs(sum(app["meta.json"]["weights"].values()) - 1) < 1e-9
+    assert {o["disease"] for o in app["meta.json"]["outbreaks"]} == {"hpai", "nd", "csf", "asf"}
 
 
 def test_geometry_matches_structures(app):

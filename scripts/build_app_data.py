@@ -5,8 +5,12 @@
   area is the same building (real sheds do not overlap) and is dropped.
 - Re-groups the merged set with the frozen 60 m rule and tier rules.
 - Scores spread risk for each structure from layout only: neighbours within
-  1/3/10 km, barn area within 3 km, group size, nearest-neighbour distance.
-  This is a layout-based risk estimate, not observed disease.
+  3/10 km, barn area within 3 km, sheds on the same site, nearest-neighbour
+  distance and the barn's own size. This is a layout-based risk estimate,
+  not observed disease. Each factor's percentile is stored so the card can
+  explain the level.
+- Infers a likely housing type (poultry, pig, unclear) from the shed shape and
+  writes a dated table of outbreak records for the diseases that type carries.
 - Builds 3D barn geometry: walls from the real footprint, plus a stepped
   gable roof from the minimum rotated rectangle.
 - Fetches IBGE boundaries (states, Parana counties) and the county list for search.
@@ -32,7 +36,25 @@ from farmfinder.geometry import ROOT, load_config, project_geoms, to_wgs84
 WORK = ROOT / "data" / "work"
 OUT = ROOT / "viewer" / "data" / "app"
 IBGE = "https://servicodados.ibge.gov.br/api"
-WEIGHTS = {"n3": 0.30, "n10": 0.20, "area3": 0.20, "group": 0.15, "close": 0.15}
+WEIGHTS = {"n3": 0.25, "n10": 0.15, "area3": 0.15, "group": 0.15, "close": 0.15, "size": 0.15}
+# Public outbreak records used on the cards. Coordinates are the municipal seats.
+OUTBREAKS = [
+    {"disease": "hpai", "place": "Antonina, PR (Paraná coast)", "lat": -25.43, "lon": -48.71, "date": "June 2023",
+     "what": "H5N1 in wild seabirds, the first record in Paraná",
+     "source": "https://www.adapar.pr.gov.br/Noticia/Parana-registra-primeiro-caso-de-gripe-aviaria-e-Governo-reforca-protocolo-de-contencao-0"},
+    {"disease": "hpai", "place": "Montenegro, RS", "lat": -29.69, "lon": -51.46, "date": "May 2025",
+     "what": "H5N1 on a commercial breeder farm, the first commercial case in Brazil",
+     "source": "https://www.gov.br/agricultura/en/news/ministry-of-agriculture-and-livestock-confirms-first-case-of-avian-influenza-in-a-commercial-poultry-farm-in-brazil"},
+    {"disease": "nd", "place": "Anta Gorda, RS", "lat": -28.97, "lon": -52.00, "date": "July 2024",
+     "what": "Newcastle disease on a commercial broiler farm, the first in Brazil since 2006",
+     "source": "https://www.estado.rs.gov.br/estado-confirma-foco-de-doenca-de-newcastle-que-afeta-aves-domesticas-e-silvestres"},
+    {"disease": "csf", "place": "São José do Divino, PI", "lat": -3.81, "lon": -41.83, "date": "April 2024",
+     "what": "Classical swine fever outside the free zone, in the north-east",
+     "source": "https://www.3tres3.com/en/latest_swine_news/three-classical-swine-fever-outbreaks-confirmed-in-piaui-brazil_20283/"},
+    {"disease": "asf", "place": "Hispaniola (Dominican Republic and Haiti)", "lat": 18.9, "lon": -70.5, "date": "since 2021",
+     "what": "African swine fever, active in the Americas. Brazil has been free since 1984",
+     "source": "https://www.woah.org/en/disease/african-swine-fever/"},
+]
 LEVELS = [(75, "Severe"), (55, "High"), (35, "Moderate"), (0, "Low")]
 ROOF_STEPS = 5
 ROOF_PITCH_DEG = 18
@@ -81,31 +103,25 @@ def score(df):
     nearest = d[:, 1]
     gsize = df.groupby("cluster_id")["id"].transform("count").to_numpy()
     parts = {"n3": pct_rank(n3), "n10": pct_rank(n10), "area3": pct_rank(area3),
-             "group": pct_rank(gsize), "close": pct_rank(-nearest)}
+             "group": pct_rank(gsize), "close": pct_rank(-nearest), "size": pct_rank(area)}
     s = np.round(sum(WEIGHTS[k] * parts[k] for k in WEIGHTS) * 100, 1)  # level from the shown score
     df = df.copy()
     df["n1"], df["n3"], df["n10"], df["area3"] = n1, n3, n10, area3
     df["nearest_m"], df["group_size"], df["score"] = nearest, gsize, s
     df["level"] = [next(lbl for cut, lbl in LEVELS if v >= cut) for v in s]
-    df["reasons"] = [reasons(r, {k: parts[k][i] for k in parts}) for i, r in enumerate(df.itertuples())]
+    df["pct"] = [{k: round(float(parts[k][i]), 3) for k in WEIGHTS} for i in range(len(df))]
+    df["score_pct"] = np.round(pct_rank(s), 3)
+    df["housing"] = [housing(w, l) for w, l in zip(df["width_m"], df["length_m"])]
     return df
 
 
-def reasons(r, p):
-    out = []
-    if p["n3"] >= 0.6:
-        out.append(f"{r.n3} other barn-like structures within 3 km, more than {int(p['n3'] * 100)}% of structures.")
-    if p["group"] >= 0.6 and r.group_size >= 2:
-        out.append(f"Part of a group of {r.group_size} sheds within 60 m of each other. Shared access and staff raise spread risk.")
-    if p["close"] >= 0.6:
-        out.append(f"Nearest other structure is {r.nearest_m:,.0f} m away.")
-    if p["area3"] >= 0.6:
-        out.append(f"{r.area3:,.0f} m2 of barn roof within 3 km.")
-    if p["n10"] >= 0.6:
-        out.append(f"{r.n10} structures within 10 km, the usual surveillance zone size.")
-    if not out:
-        out.append(f"Few neighbours: {r.n3} structures within 3 km and the nearest is {r.nearest_m:,.0f} m away.")
-    return out
+def housing(width, length):
+    """Likely use from shed shape. Brazilian broiler and layer houses are long
+    (about 100-150 m) and 12-16 m wide; pig finishing and nursery barns are
+    usually shorter. Sheds wider than 18 m could be several things."""
+    if width > 18:
+        return "unclear"
+    return "poultry" if length >= 90 else "pig"
 
 
 def roof_bands(geom_5880, width, length, orient, wall_h):
@@ -182,7 +198,8 @@ def main():
             "width_m": round(float(r.width_m), 1), "orientation_deg": round(float(r.orientation_deg), 1),
             "n1": int(r.n1), "n3": int(r.n3), "n10": int(r.n10), "area3_m2": round(float(r.area3)),
             "nearest_m": round(float(r.nearest_m)), "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6),
-            "x_m": round(float(r.x_m), 2), "y_m": round(float(r.y_m), 2), "reasons": r.reasons,
+            "x_m": round(float(r.x_m), 2), "y_m": round(float(r.y_m), 2),
+            "pct": r.pct, "score_pct": float(r.score_pct), "housing": r.housing,
         }
         points.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [props["lon"], props["lat"]]},
                        "properties": props})
@@ -205,7 +222,8 @@ def main():
     meta = {"structures": len(points), "groups": int(df["cluster_id"].nunique()),
             "duplicates_merged": n_dup, "levels": df["level"].value_counts().to_dict(),
             "analysed_area": [[b["west"], b["south"]], [b["east"], b["north"]]],
-            "weights": WEIGHTS, "level_cuts": {lbl: cut for cut, lbl in LEVELS}}
+            "weights": WEIGHTS, "level_cuts": {lbl: cut for cut, lbl in LEVELS},
+            "housing": df["housing"].value_counts().to_dict(), "outbreaks": OUTBREAKS}
 
     OUT.mkdir(parents=True, exist_ok=True)
     dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")

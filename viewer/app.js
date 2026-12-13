@@ -6,13 +6,45 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const LV = ["Severe", "High", "Moderate", "Low"];
   const LC = { Severe: css("--severe"), High: css("--high"), Moderate: css("--moderate"), Low: css("--low") };
-  const ZONES = [3, 10]; // km: protection and surveillance zones used in outbreak drills
-  const DISEASES = [
-    ["Avian influenza (HPAI)", "Poultry. Moves between nearby sheds on wild birds, vehicles, people and equipment."],
-    ["Newcastle disease", "Poultry. Spreads by direct contact, short-range aerosols and shared equipment."],
-    ["African swine fever", "Pigs. Spreads through animal movement, feed, trucks and contaminated clothing."],
-    ["Classical swine fever", "Pigs. Spreads through animal movement and contact between nearby herds."],
-  ];
+  const ZONES = [3, 10]; // km: protection and surveillance zones set around a confirmed outbreak
+  const M2 = " m\u00b2";
+  // Risk factors, in the order of the weights in meta.json. pct is the share of mapped barns this one ranks above.
+  const FACTORS = {
+    n3: { name: "Barns within 3 km", val: (p) => F.int(p.n3), drv: (p) => `a crowded 3 km zone with ${plural(p.n3, "other barn", "other barns")}`,
+      why: "3 km is the protection zone drawn around a confirmed case. Every barn inside it is a candidate for the next one." },
+    n10: { name: "Barns within 10 km", val: (p) => F.int(p.n10), drv: (p) => `a busy 10 km area with ${F.int(p.n10)} barns`,
+      why: "10 km is the surveillance zone. More farms in it means more trucks, feed deliveries and staff moving between them." },
+    area3: { name: "Barn roof within 3 km", val: (p) => F.int(p.area3_m2) + M2, drv: (p) => `${F.int(p.area3_m2)}${M2} of housing within 3 km`,
+      why: "Total housing nearby, a stand-in for how many animals live close by." },
+    group: { name: "Sheds on the same site", val: (p) => F.int(p.group_size), drv: (p) => `${F.int(p.group_size)} sheds on one site`,
+      why: "Sheds within 60 m of each other usually share staff, vehicles and feed lines, so one infected shed rarely stays alone." },
+    close: { name: "Nearest barn", val: (p) => F.int(p.nearest_m) + " m", drv: (p) => `a neighbour only ${F.int(p.nearest_m)} m away`,
+      why: "Short gaps let disease cross on dust, insects, rodents and people walking between sheds." },
+    size: { name: "Size of this barn", val: (p) => F.int(p.area_m2) + M2, drv: (p) => `a large house of ${F.int(p.area_m2)}${M2}`,
+      why: "A bigger house holds more animals. If infected it sheds more virus, and the loss is larger." },
+  };
+  const DISEASES = {
+    hpai: { name: "Avian influenza (HPAI H5N1)", status: "Recorded in Paraná", warn: true,
+      note: (p) => `Arrives with wild birds, then moves between farms on trucks, people and equipment. With ${plural(p.n3, "barn", "barns")} within 3 km, one infected flock nearby would put this house inside a protection zone.` },
+    nd: { name: "Newcastle disease", status: "Recorded in southern Brazil", warn: true,
+      note: (p) => `Spreads by contact, short-range aerosols and shared equipment. The nearest barn is ${F.int(p.nearest_m)} m away.` },
+    csf: { name: "Classical swine fever", status: "Paraná is in the free zone", warn: false,
+      note: (p) => `Paraná sits in Brazil's officially recognised free zone. The likely way in is moving live pigs or pork from the north-east.${p.group_size > 1 ? ` Once inside, ${F.int(p.group_size)} sheds on one site would share it quickly.` : ""}` },
+    asf: { name: "African swine fever", status: "Absent from Brazil", warn: false,
+      note: () => "The likely way in is imported pork products, feed or trucks. No record points to it near this barn." },
+  };
+  const HOUSING = {
+    poultry: { label: "Likely poultry house", show: ["hpai", "nd"],
+      text: (p) => `Long, narrow house, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Broiler and layer houses in Brazil have this shape, so poultry diseases are shown and pig diseases are left out.` },
+    pig: { label: "Likely pig barn", show: ["csf", "asf"],
+      text: (p) => `Shorter shed, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Pig finishing and nursery barns usually have this shape, so pig diseases are shown and poultry diseases are left out.` },
+    unclear: { label: "Use unclear", show: ["hpai", "nd", "csf", "asf"],
+      text: (p) => `Wide shed, ${F.int(p.width_m)} m across. It could hold pigs, poultry, dairy cows or storage, so both groups of diseases are shown.` },
+  };
+  const haversineKm = (a, b, c, d) => {
+    const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2), y = Math.sin(((d - b) * r) / 2);
+    return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+  };
   const IBGE_MUN = (id) => `https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${id}?formato=application/vnd.geo%2Bjson&qualidade=intermediaria`;
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
   const HOME = { center: [-51.5, -14.5], zoom: 3.2, pitch: 0, bearing: 0 };
@@ -43,9 +75,9 @@
         "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 8, 0] },
       light: { anchor: "viewport", color: "#ffffff", intensity: 0.3, position: [1.4, 210, 35] },
       sources: {
-        imagery: { type: "raster", tileSize: 256, maxzoom: 19, tiles: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        imagery: { type: "raster", tileSize: 256, maxzoom: 18, tiles: [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"],
           attribution: "Imagery: Esri, Maxar, Earthstar Geographics" },
-        labels: { type: "raster", tileSize: 256, maxzoom: 19, tiles: [ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"] },
+        labels: { type: "raster", tileSize: 256, maxzoom: 18, tiles: [ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"] },
       },
       layers: [
         { id: "bg", type: "background", paint: { "background-color": "#0e1116" } },
@@ -53,7 +85,7 @@
         { id: "labels", type: "raster", source: "labels", paint: { "raster-opacity": 0.85 } },
       ],
     },
-    center: HOME.center, zoom: HOME.zoom, maxPitch: 75,
+    center: HOME.center, zoom: HOME.zoom, maxZoom: 17.6, maxPitch: 75,
     attributionControl: { compact: true, customAttribution:
       "Footprints: Google Open Buildings (CC BY 4.0), Microsoft Global ML Building Footprints (ODbL). Land cover: ESA WorldCover. Boundaries: IBGE." },
   });
@@ -115,7 +147,7 @@
     const list = Object.entries(S.counties).sort((a, b) => b[1].count - a[1].count);
     $("county-list").innerHTML = list.map(([id, c]) =>
       `<li tabindex="0" data-id="${id}"><div class="row"><span>${F.esc(c.name)}</span><span class="n">${plural(c.count, "barn", "barns")}</span></div>${levelBar(c.levels, c.count)}</li>`).join("");
-    $("coverage-note").textContent = `Barns are mapped in ${list.length} counties of western Parana. Other counties can be searched, but show no barns yet.`;
+    $("coverage-note").textContent = `Barns are mapped in ${list.length} counties of western Paraná. Other counties can be searched, but show no barns yet.`;
   }
   function showStart() {
     S.county = null;
@@ -130,7 +162,7 @@
     $("cname").textContent = name;
     const ps = S.props.filter((p) => p.county_id === id);
     if (!ps.length) {
-      $("county-body").innerHTML = `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Mapping currently covers ${Object.keys(S.counties).length} counties of western Parana. Go back to the county list to explore them.</div>`;
+      $("county-body").innerHTML = `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Mapping currently covers ${Object.keys(S.counties).length} counties of western Paraná. Go back to the county list to explore them.</div>`;
       return;
     }
     const lv = {};
@@ -232,9 +264,36 @@
   function scenarioLine(p) {
     if (!S.outbreak) return "";
     const d = Math.hypot(p.x_m - S.outbreak.x, p.y_m - S.outbreak.y);
-    if (d <= ZONES[0] * 1000) return `<div class="scen in3">Inside the ${ZONES[0]} km protection zone of the drill outbreak, ${F.km(d)} km away. Drill level: Severe.</div>`;
-    if (d <= ZONES[1] * 1000) return `<div class="scen">Inside the ${ZONES[1]} km surveillance zone of the drill outbreak, ${F.km(d)} km away. Drill level: High or above.</div>`;
-    return `<div class="scen" style="background:#1c232d;color:var(--muted)">Outside the drill zones, ${F.km(d)} km from the drill outbreak.</div>`;
+    if (d <= ZONES[0] * 1000) return `<div class="scen in3">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[0]} km protection zone. Movement would stop and the farm would be inspected first.</div>`;
+    if (d <= ZONES[1] * 1000) return `<div class="scen">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[1]} km surveillance zone. The farm would be tested and need permits to move animals.</div>`;
+    return `<div class="scen" style="background:#1c232d;color:var(--muted)">Scenario: ${F.km(d)} km from the simulated case, outside both zones.</div>`;
+  }
+  function whyHtml(p) {
+    const w = S.meta.weights || {};
+    const rows = Object.keys(FACTORS).filter((k) => w[k] != null).map((k) => ({ k, pct: p.pct[k], max: w[k] * 100, pts: w[k] * p.pct[k] * 100 }))
+      .sort((a, b) => b.pts - a.pts);
+    const top = rows.filter((r) => r.pct >= 0.6).slice(0, 2).map((r) => FACTORS[r.k].drv(p));
+    const low = rows.filter((r) => r.pct < 0.35).sort((a, b) => a.pct - b.pct)[0];
+    const rank = Math.round(p.score_pct * 100);
+    let lead = `Ranks above ${rank}% of mapped barns. `;
+    lead += top.length ? `Driven mainly by ${top.join(" and ")}.` : `No single factor stands out; it sits near the middle on most of them.`;
+    if (low) lead += ` Held down by ${FACTORS[low.k].name.toLowerCase()} (${FACTORS[low.k].val(p)}), which is lower than for most barns.`;
+    const rank1 = (v) => (v >= 0.5 ? `top ${Math.max(1, Math.round((1 - v) * 100))}%` : `bottom ${Math.max(1, Math.round(v * 100))}%`);
+    return `<p class="lead2">${F.esc(lead)}</p><div class="fx">${rows.map((r) =>
+      `<div class="f"><div class="fh"><span>${FACTORS[r.k].name}</span><b>${FACTORS[r.k].val(p)}</b></div>` +
+      `<div class="fbar"><span style="width:${(100 * r.pts) / 25}%;max-width:100%"></span><i style="left:${(100 * r.max) / 25}%"></i></div>` +
+      `<div class="fm"><span>${rank1(r.pct)} of barns</span><span>${F.int(r.pts)} of ${F.int(r.max)} points</span></div>` +
+      `<p>${FACTORS[r.k].why}</p></div>`).join("")}</div>`;
+  }
+  function diseaseHtml(p) {
+    const h = HOUSING[p.housing] || HOUSING.unclear;
+    const recs = S.meta.outbreaks || [];
+    return `<div class="house"><b>${h.label}</b><p>${h.text(p)}</p></div><div class="dz">${h.show.map((k) => {
+      const d = DISEASES[k];
+      const rs = recs.filter((o) => o.disease === k).map((o) => ({ o, km: haversineKm(p.lat, p.lon, o.lat, o.lon) })).sort((a, b) => a.km - b.km);
+      return `<div><div class="dzh"><b>${d.name}</b><span class="chip${d.warn ? " warn" : ""}">${d.status}</span></div>` +
+        `<p>${d.note(p)}</p>${rs.map(({ o, km }) => `<p class="rec"><span class="mono">${F.int(Math.round(km / 10) * 10)} km</span> ${F.esc(o.place)}, ${F.esc(o.date)}. ${F.esc(o.what)}. <a href="${F.esc(o.source)}" target="_blank" rel="noopener">Source</a></p>`).join("")}</div>`;
+    }).join("")}</div>`;
   }
   function openCard(id, fly) {
     const p = S.byId[id];
@@ -246,12 +305,12 @@
       `<div class="hd" style="--c:${LC[p.level]}"><div class="kind">Barn-like structure${p.county ? ", " + F.esc(p.county) : ""}</div>` +
       `<div class="ttl">Barn <span class="mono">${p.id}</span></div>` +
       `<div class="label">Disease spread threat</div><div class="threat" style="--c:${LC[p.level]}"><span class="lvl">${p.level}</span><span class="sc">score ${F.int(p.score)} of 100</span></div>${meter(p.score)}${scenarioLine(p)}</div>` +
-      `<div class="bd"><h3>Why this level</h3><ul class="why">${p.reasons.map((r) => `<li>${F.esc(r)}</li>`).join("")}</ul>` +
-      `<h3>Diseases to watch</h3><div class="dz">${DISEASES.map(([n, d]) => `<div><b>${n}</b><p>${d}</p></div>`).join("")}</div>` +
-      `<h3>Neighbourhood</h3><dl>${row("Barns within 1 km", F.int(p.n1))}${row("Barns within 3 km", F.int(p.n3))}${row("Barns within 10 km", F.int(p.n10))}${row("Barn roof within 3 km", F.int(p.area3_m2) + " m2")}${row("Nearest barn", F.int(p.nearest_m) + " m")}</dl>` +
-      `<h3>Structure</h3><dl>${row("Length", F.one(p.length_m) + " m")}${row("Width", F.one(p.width_m) + " m")}${row("Roof area", F.int(p.area_m2) + " m2")}${row("Orientation", F.deg(p.orientation_deg))}${row("Layout", `${p.pattern}, ${plural(p.group_size, "shed", "sheds")}`)}${row("Location", `<span class="mono">${F.coord(p.lat)}, ${F.coord(p.lon)}</span>`)}</dl>` +
-      `<div class="simbtns"><button class="btn" id="card-fly">Fly to barn</button><button class="btn" id="card-drill">Drill outbreak here</button></div>` +
-      `<p class="note">Threat levels are estimated from roof shape and the layout of nearby barns. The species inside, flock or herd size and disease status cannot be seen from a roof outline. Long, narrow sheds like this one are typical of poultry and pig housing.</p></div>`;
+      `<div class="bd"><h3>Why this level</h3>${whyHtml(p)}` +
+      `<h3>Diseases to watch</h3>${diseaseHtml(p)}` +
+      `<h3>Neighbourhood</h3><dl>${row("Barns within 1 km", F.int(p.n1))}${row("Barns within 3 km", F.int(p.n3))}${row("Barns within 10 km", F.int(p.n10))}${row("Barn roof within 3 km", F.int(p.area3_m2) + M2)}${row("Nearest barn", F.int(p.nearest_m) + " m")}</dl>` +
+      `<h3>Structure</h3><dl>${row("Length", F.one(p.length_m) + " m")}${row("Width", F.one(p.width_m) + " m")}${row("Roof area", F.int(p.area_m2) + M2)}${row("Orientation", F.deg(p.orientation_deg))}${row("Layout", `${p.pattern}, ${plural(p.group_size, "shed", "sheds")}`)}${row("Location", `<span class="mono">${F.coord(p.lat)}, ${F.coord(p.lon)}</span>`)}</dl>` +
+      `<div class="simbtns"><button class="btn" id="card-fly">Fly to barn</button><button class="btn" id="card-drill">Simulate outbreak here</button></div>` +
+      `<p class="note">Threat levels are estimated from roof shape and the layout of nearby barns. The species inside, flock or herd size and disease status cannot be seen from a roof outline, so the housing type is a best guess from shape. Distances to outbreak records are straight-line.</p></div>`;
     $("card").hidden = false;
     $("card").scrollTop = 0;
     $("card-fly").onclick = () => flyToBarn(p);
@@ -268,7 +327,7 @@
     if (map.getSource("sel")) map.getSource("sel").setData(fc());
   }
 
-  /* ---------- outbreak drill ---------- */
+  /* ---------- outbreak scenario ---------- */
   function ringCoords(x, y, r) {
     const out = [];
     for (let i = 0; i <= 96; i++) {
@@ -291,6 +350,8 @@
     };
     zoneRaf = requestAnimationFrame(step);
   }
+  const SIM_HINT = "If a farm is confirmed infected, Brazil's response draws a 3 km protection zone and a 10 km surveillance zone around it. Pick a site on the map to see which mapped barns would be caught, how much housing that is, and which farms to visit first.";
+  const area = (ids) => ids.reduce((t, id) => t + S.byId[id].area_m2, 0);
   function placeOutbreak(lon, lat) {
     setArmed(false);
     const [x, y] = P.toXY(lon, lat);
@@ -303,18 +364,19 @@
     map.setPaintProperty("dots", "circle-color", levelColor(true));
     const near = ds.filter((o) => o.d <= ZONES[1] * 1000).slice(0, 6);
     $("sim-out").innerHTML =
-      `<div class="zones"><div style="--c:${LC.Severe}"><b id="z3">0</b><small>barns in the ${ZONES[0]} km protection zone</small></div>` +
-      `<div style="--c:${LC.High}"><b id="z10">0</b><small>more in the ${ZONES[1]} km surveillance zone</small></div></div>` +
+      `<div class="zones"><div style="--c:${LC.Severe}"><b id="z3">0</b><small>barns in the ${ZONES[0]} km protection zone: movement stops, each farm inspected</small></div>` +
+      `<div style="--c:${LC.High}"><b id="z10">0</b><small>more in the ${ZONES[1]} km surveillance zone: testing and movement permits</small></div></div>` +
+      `<p class="hint">${F.int(area(S.in3))}${M2} of housing in the protection zone, ${F.int(area(S.in10))}${M2} more in the surveillance zone.</p>` +
       (near.length
-        ? `<div class="label" style="margin-top:16px">Closest barns to the outbreak</div><ul class="toplist">${near.map((o) => {
+        ? `<div class="label" style="margin-top:16px">Closest barns, first to visit</div><ul class="toplist">${near.map((o) => {
             const z1 = o.d <= ZONES[0] * 1000;
-            return `<li data-id="${o.p.id}"><span class="pill" style="--c:${z1 ? LC.Severe : LC.High}">${z1 ? "Zone 1" : "Zone 2"}</span><span>Barn <span class="mono">${o.p.id}</span></span><span class="mono">${F.km(o.d)} km</span></li>`;
+            return `<li data-id="${o.p.id}"><span class="pill" style="--c:${z1 ? LC.Severe : LC.High}">${z1 ? ZONES[0] : ZONES[1]} km</span><span>Barn <span class="mono">${o.p.id}</span></span><span class="mono">${F.km(o.d)} km</span></li>`;
           }).join("")}</ul>`
-        : `<p class="hint">No mapped barns within ${ZONES[1]} km. Barns are mapped only in the analysed counties.</p>`);
+        : `<p class="hint">No mapped barns within ${ZONES[1]} km. Barns are mapped only in the ${Object.keys(S.counties).length} analysed counties.</p>`);
     F.tick($("z3"), S.in3.length);
     F.tick($("z10"), S.in10.length);
     $("sim-clear").hidden = false;
-    $("sim-hint").textContent = "Every barn inside the zones is raised to a drill level. Open a barn to see its distance from the outbreak.";
+    $("sim-hint").textContent = "Barns inside the zones are recoloured on the map: red inside 3 km, orange inside 10 km. Open any barn to see how the scenario affects it.";
     if (S.selected) openCard(S.selected, false);
   }
   function clearOutbreak() {
@@ -324,13 +386,13 @@
     map.setPaintProperty("dots", "circle-color", levelColor(false));
     $("sim-out").innerHTML = "";
     $("sim-clear").hidden = true;
-    $("sim-hint").textContent = "Place a hypothetical outbreak to see which barns fall in the 3 km protection zone and the 10 km surveillance zone.";
+    $("sim-hint").textContent = SIM_HINT;
     if (S.selected) openCard(S.selected, false);
   }
   function setArmed(v) {
     S.armed = v;
     $("sim").classList.toggle("on", v);
-    $("sim").textContent = v ? "Click the map to place it" : "Place outbreak";
+    $("sim").textContent = v ? "Click the map to pick the site" : "Pick outbreak site";
     map.getCanvas().style.cursor = v ? "crosshair" : "";
   }
 
@@ -392,6 +454,7 @@
   /* ---------- boot ---------- */
   async function init() {
     wireUI();
+    $("sim-hint").textContent = SIM_HINT;
     const files = ["structures.geojson", "walls.geojson", "roofs.geojson", "meta.json", "counties_analysed.json", "municipios.json", "br_states.geojson", "pr_counties.geojson"];
     const res = await Promise.allSettled(files.map((f) => getJSON("data/app/" + f)));
     const failed = files.filter((f, i) => res[i].status !== "fulfilled");
