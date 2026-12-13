@@ -166,6 +166,7 @@
   }
   function showStart() {
     S.county = null;
+    closeCard();
     $("view-start").hidden = !isBR();
     $("view-world").hidden = isBR();
     $("view-county").hidden = true;
@@ -173,6 +174,7 @@
   }
 
   function renderCounty(id, name) {
+    closeCard();
     $("view-start").hidden = true;
     $("view-world").hidden = true;
     $("view-county").hidden = false;
@@ -441,7 +443,8 @@
     F.tick($("z10"), S.in10.length);
     $("sim-clear").hidden = false;
     $("sim-hint").textContent = "Barns inside the zones are recoloured on the map: red inside 3 km, orange inside 10 km. Open any barn to see how the scenario affects it.";
-    if (S.selected) openCard(S.selected, false);
+    if (!srcId) closeCard();
+    else if (S.selected) openCard(S.selected, false);
   }
   function clearOutbreak() {
     S.outbreak = null; S.impact = null; S.in3 = []; S.in10 = [];
@@ -467,6 +470,7 @@
       if (S.armed) { placeOutbreak(e.lngLat.lng, e.lngLat.lat); return; }
       const hit = map.queryRenderedFeatures(e.point, { layers: CLICKABLE });
       if (hit.length) { openCard(hit[0].properties.id, false); return; }
+      closeCard();
       if (!isBR()) {
         const a = map.queryRenderedFeatures(e.point, { layers: ["adm-fill"] })[0];
         const f = a && S.adm && S.adm.features && S.adm.features.find((x) => x.properties.id === String(a.properties.id));
@@ -515,7 +519,7 @@
     $("panel").addEventListener("click", (e) => { const li = e.target.closest(".toplist li"); if (li) openCard(li.dataset.id, true); });
     $("back").addEventListener("click", () => { showStart(); if (isBR()) fly(Object.assign({ duration: 1600 }, HOME)); else flyToCountry(); });
     wireWorld();
-    $("sim").addEventListener("click", () => setArmed(!S.armed));
+    $("sim").addEventListener("click", () => { if (!S.armed) closeCard(); setArmed(!S.armed); });
     $("sim-clear").addEventListener("click", clearOutbreak);
     $("card-close").addEventListener("click", closeCard);
     document.addEventListener("keydown", (e) => {
