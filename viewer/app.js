@@ -263,6 +263,7 @@
   }
   function scenarioLine(p) {
     if (!S.outbreak) return "";
+    if (S.outbreak.src === p.id) return `<div class="scen in3"><b>This barn is the simulated case.</b>${impactText(S.impact)}</div>`;
     const d = Math.hypot(p.x_m - S.outbreak.x, p.y_m - S.outbreak.y);
     if (d <= ZONES[0] * 1000) return `<div class="scen in3">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[0]} km protection zone. Movement would stop and the farm would be inspected first.</div>`;
     if (d <= ZONES[1] * 1000) return `<div class="scen">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[1]} km surveillance zone. The farm would be tested and need permits to move animals.</div>`;
@@ -310,11 +311,11 @@
       `<h3>Neighbourhood</h3><dl>${row("Barns within 1 km", F.int(p.n1))}${row("Barns within 3 km", F.int(p.n3))}${row("Barns within 10 km", F.int(p.n10))}${row("Barn roof within 3 km", F.int(p.area3_m2) + M2)}${row("Nearest barn", F.int(p.nearest_m) + " m")}</dl>` +
       `<h3>Structure</h3><dl>${row("Length", F.one(p.length_m) + " m")}${row("Width", F.one(p.width_m) + " m")}${row("Roof area", F.int(p.area_m2) + M2)}${row("Orientation", F.deg(p.orientation_deg))}${row("Layout", `${p.pattern}, ${plural(p.group_size, "shed", "sheds")}`)}${row("Location", `<span class="mono">${F.coord(p.lat)}, ${F.coord(p.lon)}</span>`)}</dl>` +
       `<div class="simbtns"><button class="btn" id="card-fly">Fly to barn</button><button class="btn" id="card-drill">Simulate outbreak here</button></div>` +
-      `<p class="note">Threat levels are estimated from roof shape and the layout of nearby barns. The species inside, flock or herd size and disease status cannot be seen from a roof outline, so the housing type is a best guess from shape. Distances to outbreak records are straight-line.</p></div>`;
+      `</div>`;
     $("card").hidden = false;
     $("card").scrollTop = 0;
     $("card-fly").onclick = () => flyToBarn(p);
-    $("card-drill").onclick = () => placeOutbreak(p.lon, p.lat);
+    $("card-drill").onclick = () => placeOutbreak(p.lon, p.lat, p.id);
     if (fly) flyToBarn(p);
   }
   function flyToBarn(p) {
@@ -351,36 +352,57 @@
     zoneRaf = requestAnimationFrame(step);
   }
   const SIM_HINT = "If a farm is confirmed infected, Brazil's response draws a 3 km protection zone and a 10 km surveillance zone around it. Pick a site on the map to see which mapped barns would be caught, how much housing that is, and which farms to visit first.";
-  const area = (ids) => ids.reduce((t, id) => t + S.byId[id].area_m2, 0);
-  function placeOutbreak(lon, lat) {
+  // Overall effect of a simulated case: barns, farm sites, housing and counties inside each zone.
+  function impactOf(ds, src) {
+    const z3 = ds.filter((o) => o.d <= ZONES[0] * 1000).map((o) => o.p), z10 = ds.filter((o) => o.d > ZONES[0] * 1000 && o.d <= ZONES[1] * 1000).map((o) => o.p);
+    const sites = (ps) => new Set(ps.map((p) => p.group_id)).size;
+    const counties = [...new Set(z3.concat(z10).map((p) => p.county).filter(Boolean))].map((c) => c.split(",")[0]);
+    return { n3: z3.length, n10: z10.length, s3: sites(z3), s10: sites(z10),
+      a3: z3.reduce((t, p) => t + p.area_m2, 0), a10: z10.reduce((t, p) => t + p.area_m2, 0),
+      severe: z3.concat(z10).filter((p) => p.level === "Severe" || p.level === "High").length,
+      sameSite: src ? z3.filter((p) => p.group_id === src.group_id).length : 0, counties };
+  }
+  function impactText(m) {
+    const t = [];
+    if (m.sameSite) t.push(`${plural(m.sameSite, "other shed", "other sheds")} on the same site would be handled as part of the infected farm.`);
+    t.push(`${plural(m.n3, "barn", "barns")} on ${plural(m.s3, "farm site", "farm sites")} fall in the ${ZONES[0]} km protection zone, with ${F.int(m.a3)}${M2} of housing. Animal movement there would stop and each farm would be inspected.`);
+    t.push(`${plural(m.n10, "more barn", "more barns")} on ${plural(m.s10, "site", "sites")} fall in the ${ZONES[1]} km surveillance zone, with ${F.int(m.a10)}${M2} of housing. They would be tested and need permits to move animals.`);
+    if (m.n3 + m.n10) t.push(`${F.int(m.severe)} of the affected barns are already rated High or Severe.${m.counties.length ? ` The zones reach into ${m.counties.join(", ")}.` : ""}`);
+    else t.push(`No other mapped barns are within ${ZONES[1]} km, so the zones would stop no other farms.`);
+    return t.map((x) => `<span class="ln">${F.esc(x)}</span>`).join("");
+  }
+  function placeOutbreak(lon, lat, srcId) {
     setArmed(false);
-    const [x, y] = P.toXY(lon, lat);
-    S.outbreak = { lon, lat, x, y };
-    const ds = S.props.map((p) => ({ p, d: Math.hypot(p.x_m - x, p.y_m - y) })).sort((a, b) => a.d - b.d);
-    S.in3 = ds.filter((o) => o.d <= ZONES[0] * 1000).map((o) => o.p.id);
+    const src = srcId ? S.byId[srcId] : null;
+    const [x, y] = src ? [src.x_m, src.y_m] : P.toXY(lon, lat);
+    S.outbreak = { lon, lat, x, y, src: srcId || null };
+    const ds = S.props.filter((p) => p.id !== srcId).map((p) => ({ p, d: Math.hypot(p.x_m - x, p.y_m - y) })).sort((a, b) => a.d - b.d);
+    S.impact = impactOf(ds, src);
+    S.in3 = ds.filter((o) => o.d <= ZONES[0] * 1000).map((o) => o.p.id).concat(srcId ? [srcId] : []);
     S.in10 = ds.filter((o) => o.d > ZONES[0] * 1000 && o.d <= ZONES[1] * 1000).map((o) => o.p.id);
     drawZones(x, y);
     map.setPaintProperty("roofs", "fill-extrusion-color", levelColor(true));
     map.setPaintProperty("dots", "circle-color", levelColor(true));
     const near = ds.filter((o) => o.d <= ZONES[1] * 1000).slice(0, 6);
     $("sim-out").innerHTML =
-      `<div class="zones"><div style="--c:${LC.Severe}"><b id="z3">0</b><small>barns in the ${ZONES[0]} km protection zone: movement stops, each farm inspected</small></div>` +
-      `<div style="--c:${LC.High}"><b id="z10">0</b><small>more in the ${ZONES[1]} km surveillance zone: testing and movement permits</small></div></div>` +
-      `<p class="hint">${F.int(area(S.in3))}${M2} of housing in the protection zone, ${F.int(area(S.in10))}${M2} more in the surveillance zone.</p>` +
+      (src ? `<p class="simsrc">Simulated case: Barn <span class="mono">${src.id}</span>${src.county ? ", " + F.esc(src.county) : ""}</p>` : "") +
+      `<div class="zones"><div style="--c:${LC.Severe}"><b id="z3">0</b><small>${src ? "other " : ""}barns in the ${ZONES[0]} km protection zone</small></div>` +
+      `<div style="--c:${LC.High}"><b id="z10">0</b><small>more in the ${ZONES[1]} km surveillance zone</small></div></div>` +
+      `<p class="impact">${impactText(S.impact)}</p>` +
       (near.length
-        ? `<div class="label" style="margin-top:16px">Closest barns, first to visit</div><ul class="toplist">${near.map((o) => {
+        ? `<div class="label" style="margin-top:16px">Closest barns</div><ul class="toplist">${near.map((o) => {
             const z1 = o.d <= ZONES[0] * 1000;
             return `<li data-id="${o.p.id}"><span class="pill" style="--c:${z1 ? LC.Severe : LC.High}">${z1 ? ZONES[0] : ZONES[1]} km</span><span>Barn <span class="mono">${o.p.id}</span></span><span class="mono">${F.km(o.d)} km</span></li>`;
           }).join("")}</ul>`
         : `<p class="hint">No mapped barns within ${ZONES[1]} km. Barns are mapped only in the ${Object.keys(S.counties).length} analysed counties.</p>`);
-    F.tick($("z3"), S.in3.length);
+    F.tick($("z3"), S.impact.n3);
     F.tick($("z10"), S.in10.length);
     $("sim-clear").hidden = false;
     $("sim-hint").textContent = "Barns inside the zones are recoloured on the map: red inside 3 km, orange inside 10 km. Open any barn to see how the scenario affects it.";
     if (S.selected) openCard(S.selected, false);
   }
   function clearOutbreak() {
-    S.outbreak = null; S.in3 = []; S.in10 = [];
+    S.outbreak = null; S.impact = null; S.in3 = []; S.in10 = [];
     map.getSource("zones").setData(fc());
     map.setPaintProperty("roofs", "fill-extrusion-color", levelColor(false));
     map.setPaintProperty("dots", "circle-color", levelColor(false));
@@ -475,7 +497,8 @@
       const c = params.get("county"), b = params.get("barn"), d = params.get("drill");
       if (c && S.counties[c]) selectCounty(c, S.counties[c].name);
       if (b && S.byId[b]) openCard(b, true);
-      if (d) { const [lo, la] = d.split(",").map(Number); if (isFinite(lo) && isFinite(la)) placeOutbreak(lo, la); }
+      if (d && S.byId[d]) placeOutbreak(S.byId[d].lon, S.byId[d].lat, d);
+      else if (d) { const [lo, la] = d.split(",").map(Number); if (isFinite(lo) && isFinite(la)) placeOutbreak(lo, la); }
     };
     if (map.loaded()) ready(); else map.once("load", ready);
   }

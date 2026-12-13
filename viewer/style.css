@@ -54,8 +54,10 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line) !important; }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
 .maplibregl-ctrl-top-right { top: calc(var(--top) + var(--status) + 6px); }
-.maplibregl-ctrl-attrib { background: rgba(14,17,22,.7) !important; color: var(--muted); font-size: 11px; }
-.maplibregl-ctrl-attrib a { color: var(--muted); }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact, .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: var(--panel) !important; color: var(--text) !important; font-size: 11px; line-height: 1.5; }
+.maplibregl-ctrl-attrib.maplibregl-compact-show { border: 1px solid var(--line); max-width: min(560px, calc(100vw - 40px)); }
+.maplibregl-ctrl-attrib a { color: var(--text) !important; text-decoration: underline; text-underline-offset: 2px; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .maplibregl-ctrl-scale { background: rgba(14,17,22,.7); color: var(--text); border-color: var(--muted); font-family: var(--mono); }
 .maplibregl-popup-content { background: var(--panel); color: var(--text); border: 1px solid var(--line);
@@ -163,7 +165,6 @@ h2, .label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-trans
 .dz p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .scen { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: 13px; }
 .scen.in3 { background: #2b1416; color: #ffb4b6; }
-.note { margin-top: 16px; color: var(--muted); font-size: 12px; }
 
 .panel-toggle { display: none; }
 @media (max-width: 1279px) {
@@ -176,3 +177,10 @@ h2, .label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-trans
   .card { right: 12px; width: min(380px, calc(100vw - 24px)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.scen .ln { display: block; margin-top: 6px; }
+.scen b { font-weight: 600; }
+.simsrc { margin: 12px 0 0; font-size: 13px; }
+.impact { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.impact .ln { display: block; margin-top: 6px; }
+.impact .ln:first-child { margin-top: 0; }
