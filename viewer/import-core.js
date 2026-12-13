@@ -406,7 +406,7 @@
     const key = regionKey(req.iso3, String(req.region_id));
     const info = { key, iso3: req.iso3, country: req.country, name: req.name, region_id: String(req.region_id), crs: crs.code, area_km2: areaKm2 };
     log(`Importing ${req.name}, ${req.country} (${Math.round(areaKm2).toLocaleString("en")} km², ${crs.code})`);
-    const region = { mp: regionMP, bbox: R0.bbox, key };
+    const region = { geometry: req.geometry, mp: regionMP, bbox: R0.bbox, key };  // what the data sources receive
 
     const gsrc = await src.google(region);
     const gxy = { x: [], y: [] };

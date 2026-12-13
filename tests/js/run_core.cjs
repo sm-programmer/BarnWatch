@@ -4,9 +4,13 @@ const fs = require("fs");
 const core = require("../../viewer/import-core.js");
 const inp = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const toPoly = (p) => ({ id: p.id, mp: core.toMP(p.geometry) });
+// the sources check they get what the browser downloaders need: the county outline and its bounding box
+const need = (region) => {
+  if (!region.geometry || !region.geometry.type || region.bbox.length !== 4) throw new Error("data source got an incomplete region");
+};
 const src = {
-  google: async () => ({ lonlat: inp.google.lonlat, polys: inp.google.polys.map(toPoly) }),
-  microsoft: async () => inp.microsoft.map(toPoly),
+  google: async (region) => { need(region); return { lonlat: inp.google.lonlat, polys: inp.google.polys.map(toPoly) }; },
+  microsoft: async (region) => { need(region); return inp.microsoft.map(toPoly); },
   wcSample: async (lon, lat) => lat.map((y) => (y > inp.wc.builtup_north_of ? 50 : 40)),
 };
 core.runImport(inp.req, src, inp.rules, () => {})
