@@ -37,7 +37,7 @@
   };
   const HOUSING = {
     poultry: { label: "Likely poultry house", show: ["hpai", "nd"],
-      text: (p) => `Long, narrow house, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Broiler and layer houses${p.country ? "" : " in Brazil"} have this shape, so poultry diseases are shown and pig diseases are left out.` },
+      text: (p) => `Long, narrow house, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Broiler and layer houses usually have this shape, so poultry diseases are shown and pig diseases are left out.` },
     pig: { label: "Likely pig barn", show: ["csf", "asf"],
       text: (p) => `Shorter shed, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Pig finishing and nursery barns usually have this shape, so pig diseases are shown and poultry diseases are left out.` },
     unclear: { label: "Use unclear", show: ["hpai", "nd", "csf", "asf"],
@@ -154,36 +154,39 @@
   }
   function renderStart() {
     const br = isBR();
+    if (!br) return renderWorld();
     const list = Object.entries(S.counties).filter(([, c]) => (br ? !c.iso3 : c.iso3 === S.country.iso)).sort((a, b) => b[1].count - a[1].count);
     $("start-lead").textContent = br ? BR_LEAD : `Search a county in ${S.country.name}, or click one on the map.`;
     $("county-list").innerHTML = list.map(([id, c]) =>
       `<li tabindex="0" data-id="${id}"><div class="row"><span>${F.esc(c.name)}</span><span class="n">${plural(c.count, "barn", "barns")}</span></div>${levelBar(c.levels, c.count)}</li>`).join("");
-    $("coverage-note").textContent = br ? `Barns are mapped in ${list.length} counties of western Paraná. Other counties can be searched, but show no barns yet.`
+    $("coverage-note").textContent = br ? `Barns are mapped in ${list.length} counties. Other counties can be searched, but show no barns yet.`
       : list.length ? `Barns are mapped in ${plural(list.length, "imported county", "imported counties")} of ${S.country.name}. Open any other county to import it.`
         : S.adm === "error" ? `County boundaries for ${S.country.name} could not be loaded. Check the connection and pick the country again.`
           : `No barns are mapped in ${S.country.name} yet. Open a county and choose Import data to download its barns.`;
   }
   function showStart() {
     S.county = null;
-    $("view-start").hidden = false;
+    $("view-start").hidden = !isBR();
+    $("view-world").hidden = isBR();
     $("view-county").hidden = true;
     if (map.getSource("csel")) map.getSource("csel").setData(fc());
   }
 
   function renderCounty(id, name) {
     $("view-start").hidden = true;
+    $("view-world").hidden = true;
     $("view-county").hidden = false;
     $("cname").textContent = name;
     const ps = S.props.filter((p) => p.county_id === id);
     if (!ps.length) {
       const imported = S.counties[id];
       $("county-body").innerHTML = imported && !isBR()
-        ? `<div class="empty">Imported: no barn-like structures were found in ${F.esc(name)}. Its buildings were checked with the same shape, density and land-cover rules as Brazil. Built-up or forested counties often have none.` +
+        ? `<div class="empty">Imported: no barn-like structures were found in ${F.esc(name)}. Its buildings were checked with the same shape, density and land-cover rules as every mapped county. Built-up or forested counties often have none.` +
           `<div class="simbtns"><button class="btn" data-act="import">Import again</button></div></div>`
         : isBR()
-        ? `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Mapping currently covers ${Object.keys(S.counties).filter((k) => !S.counties[k].iso3).length} counties of western Paraná. Go back to the county list to explore them.</div>`
+        ? `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Barns are mapped in ${Object.keys(S.counties).filter((k) => !S.counties[k].iso3).length} counties here. Go back to the county list to explore them.</div>`
         : `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Import this county to download its building outlines and find its barns. It takes a few minutes and needs a free Earth Engine key.` +
-          `<div class="simbtns"><button class="btn primary" data-act="import">Import data</button><button class="btn" data-act="help">How to get a key</button></div></div>`;
+          `<div class="simbtns"><button class="btn primary" data-act="import">Import data</button><button class="btn" data-help="key">How to get an API key</button></div></div>`;
       return;
     }
     const lv = {};
@@ -389,7 +392,7 @@
     };
     zoneRaf = requestAnimationFrame(step);
   }
-  const SIM_HINT = "If a farm is confirmed infected, Brazil's response draws a 3 km protection zone and a 10 km surveillance zone around it. Pick a site on the map to see which mapped barns would be caught, how much housing that is, and which farms to visit first.";
+  const SIM_HINT = "When a farm is confirmed infected, animal health services usually draw a 3 km protection zone and a 10 km surveillance zone around it. Pick a site on the map to see which mapped barns would be caught, how much housing that is, and which farms to visit first.";
   // Overall effect of a simulated case: barns, farm sites, housing and counties inside each zone.
   function impactOf(ds, src) {
     const z3 = ds.filter((o) => o.d <= ZONES[0] * 1000).map((o) => o.p), z10 = ds.filter((o) => o.d > ZONES[0] * 1000 && o.d <= ZONES[1] * 1000).map((o) => o.p);
@@ -496,7 +499,7 @@
       } else if (e.key === "Enter") {
         const v = $("q").value.trim();
         if (isBR() && /^\d{5}-?\d{3}$/.test(v)) lookupCEP(v.replace(/\D/g, ""));
-        else pickSuggest(sugIdx >= 0 ? Number(lis[sugIdx].dataset.i) : 0);
+        else if (lis.length) pickSuggest(Number(lis[sugIdx >= 0 ? sugIdx : 0].dataset.i));
       } else if (e.key === "Escape") closeSuggest();
     });
     $("suggest").addEventListener("mousedown", (e) => { const li = e.target.closest("li[role=option]"); if (li) { e.preventDefault(); pickSuggest(Number(li.dataset.i)); } });
@@ -524,7 +527,7 @@
   }
 
   /* ---------- world: countries, their counties, imported region packs ---------- */
-  const BR_LEAD = "Search any county or CEP in Brazil, or open one of the counties with mapped barns.";
+  const BR_LEAD = "Search any county or CEP, or open one of the counties with mapped barns.";
   const BR_PLACEHOLDER = "Search a county or CEP (e.g. Toledo, 85900-000)";
   const GB = (iso, lvl) => `https://www.geoboundaries.org/api/current/gbOpen/${iso}/${lvl}/`;
   const packKey = (iso, id) => `${iso}-${id}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
@@ -535,7 +538,7 @@
     const v = norm($("cq").value.trim());
     const mapped = new Set(["BRA", ...S.packs.map((p) => p.iso3)]);
     const items = (S.countries || []).filter(([iso, name]) => !v || norm(name).includes(v) || iso.toLowerCase() === v)
-      .sort((a, b) => (mapped.has(b[0]) - mapped.has(a[0])) || a[1].localeCompare(b[1])).slice(0, 80);
+      .sort((a, b) => (mapped.has(b[0]) - mapped.has(a[0])) || a[1].localeCompare(b[1]));
     $("clist2").innerHTML = items.length
       ? items.map(([iso, name]) => `<li role="option" tabindex="-1" data-iso="${iso}" data-name="${F.esc(name)}" aria-selected="${iso === S.country.iso}"><span>${F.esc(name)}</span>${mapped.has(iso) ? '<span class="tag">Barns mapped</span>' : ""}</li>`).join("")
       : `<li class="msg">No country matches that name.</li>`;
@@ -549,49 +552,61 @@
   }
   function closeCountries() { $("cpop").hidden = true; $("country-btn").setAttribute("aria-expanded", "false"); }
 
-  async function loadAdm(iso) {
+  async function loadAdm(iso, best) {
     let last;
-    for (const lvl of ["ADM2", "ADM1"]) {
+    const order = ["ADM2", "ADM1", "ADM0"];
+    for (const lvl of order.slice(Math.max(0, order.indexOf(best)))) {
       try {
         const m = await getJSON(GB(iso, lvl));
         const g = await getJSON(m.simplifiedGeometryGeoJSON || m.gjDownloadURL);
         g.features = g.features.filter((f) => f.geometry);
         g.features.forEach((f, i) => (f.properties = { id: String(f.properties.shapeID || f.properties.shapeName || i), name: f.properties.shapeName || "Unnamed" }));
-        g.unit = (m.boundaryCanonical || "").replace(/s$/, "") || (lvl === "ADM2" ? "District" : "Province");
+        if (lvl === "ADM0") g.features = g.features.slice(0, 1).map((f) => Object.assign(f, { properties: { id: f.properties.id, name: S.country.name } }));
+        const canon = (m.boundaryCanonical || "").toLowerCase();
+        g.units = lvl === "ADM0" ? "areas" : /^[a-z -]+s$/.test(canon) && !/unknown|level/.test(canon) ? canon : lvl === "ADM2" ? "districts" : "provinces";
+        g.unit = g.units.replace(/ies$/, "y").replace(/s$/, "");
         return g;
       } catch (e) { last = e; }
     }
     throw last;
   }
   function flyToCountry() {
-    if (!S.adm || !S.adm.features || !S.adm.features.length) return;
-    const b = bboxOf({ coordinates: S.adm.features.map((f) => f.geometry.coordinates) });
+    const row = (S.countries || []).find((r) => r[0] === S.country.iso);
+    let b = row && row[4] ? [[row[4][0], row[4][1]], [row[4][2], row[4][3]]] : null;
+    if (!b && S.adm && S.adm.features && S.adm.features.length) b = bboxOf({ coordinates: S.adm.features.map((f) => f.geometry.coordinates) });
+    if (!b) return false;
     const cam = map.cameraForBounds(b, { padding: { top: 100, bottom: 60, left: 420, right: 80 } });
     if (cam) fly(Object.assign(cam, { pitch: 0, bearing: 0, duration: 1600, essential: true }));
+    return !!cam;
   }
   async function selectCountry(iso, name) {
     closeCountries();
     closeCard();
     closeSuggest();
     if (iso === S.country.iso && iso !== "BRA") { showStart(); renderStart(); flyToCountry(); return; }
+    clearForeignSelection();
     S.country = { iso, name };
     $("country-name").textContent = name;
     $("q").value = "";
-    $("q").placeholder = isBR() ? BR_PLACEHOLDER : `Search a county in ${name}`;
-    $("q").setAttribute("aria-label", isBR() ? "Search a county or CEP" : `Search a county in ${name}`);
+    $("q").placeholder = isBR() ? BR_PLACEHOLDER : `Counties in ${name}: click to list, type to filter`;
+    $("q").setAttribute("aria-label", isBR() ? "Search a county or CEP" : `Search counties in ${name}`);
+    $("back-label").textContent = isBR() ? "All counties" : name;
     $("map").setAttribute("aria-label", `Satellite map of ${name}`);
     map.getSource("adm").setData(fc());
     S.adm = null;
     showStart();
     renderStart();
     if (isBR()) { fly(Object.assign({ duration: 1600 }, HOME)); return; }
-    $("coverage-note").textContent = `Loading the counties of ${name}...`;
+    const flew = flyToCountry();
+    const row = (S.countries || []).find((r) => r[0] === iso);
     try {
-      const g = await loadAdm(iso);
+      const g = await loadAdm(iso, row && row[3]);
       if (S.country.iso !== iso) return;
       S.adm = g;
       map.getSource("adm").setData(g);
-      flyToCountry();
+      $("q").placeholder = `${g.units[0].toUpperCase() + g.units.slice(1)} in ${name}: click to list, type to filter`;
+      if (!flew) flyToCountry();
+      if (document.activeElement === $("q")) onSearchInput();
     } catch (e) {
       if (S.country.iso !== iso) return;
       S.adm = "error";
@@ -602,17 +617,15 @@
   function foreignSuggest(v) {
     if (!S.adm) { renderSuggest([{ msg: `Loading the counties of ${S.country.name}...` }]); return; }
     if (S.adm === "error") { renderSuggest([{ msg: `County boundaries for ${S.country.name} could not be loaded.` }]); return; }
-    if (v.length < 2) { closeSuggest(); return; }
-    const n = norm(v), starts = [], has = [];
-    for (const f of S.adm.features) {
-      const k = norm(f.properties.name);
-      const it = { id: packKey(S.country.iso, f.properties.id), name: f.properties.name, uf: "", f };
-      if (k.startsWith(n)) starts.push(it);
-      else if (has.length < 10 && k.includes(n)) has.push(it);
-    }
-    const items = starts.concat(has).slice(0, 40);
-    items.sort((a, b) => (S.counties[b.id] ? 1 : 0) - (S.counties[a.id] ? 1 : 0));
-    renderSuggest(items.length ? items.slice(0, 10) : [{ msg: "No county matches that name." }]);
+    const MAX = 300, n = norm(v), units = S.adm.units;
+    const all = S.adm.features.map((f) => ({ id: packKey(S.country.iso, f.properties.id), name: f.properties.name, uf: "", f, k: norm(f.properties.name) }));
+    const items = (n ? all.filter((it) => it.k.includes(n)) : all).sort((a, b) =>
+      (S.counties[b.id] ? 1 : 0) - (S.counties[a.id] ? 1 : 0) || (n ? b.k.startsWith(n) - a.k.startsWith(n) : 0) || a.name.localeCompare(b.name));
+    if (!items.length) { renderSuggest([{ msg: `No ${S.adm.unit} in ${S.country.name} matches that name.` }]); return; }
+    const head = n ? `${F.int(items.length)} of ${F.int(all.length)} ${units} match` : `${F.int(all.length)} ${all.length === 1 ? S.adm.unit : units} in ${S.country.name}. Type to filter.`;
+    const out = [{ msg: head }].concat(items.slice(0, MAX));
+    if (items.length > MAX) out.push({ msg: `Showing the first ${MAX}. Type to narrow the list.` });
+    renderSuggest(out);
   }
   function selectForeign(feat) {
     if (!feat) return;
@@ -656,6 +669,29 @@
   }
 
   /* import and help panels */
+  function openHelp(tab) {
+    ["import", "key"].forEach((t) => {
+      $("tab-" + t).setAttribute("aria-selected", String(t === tab));
+      $("tab-" + t).tabIndex = t === tab ? 0 : -1;
+      $("hp-" + t).hidden = t !== tab;
+    });
+    openDialog("help");
+    $("tab-" + tab).focus();
+    $("help").scrollTop = 0;
+  }
+  function clearForeignSelection() { S.foreign = null; }
+  function renderWorld() {
+    const list = Object.entries(S.counties).filter(([, c]) => c.iso3 === S.country.iso);
+    const units = S.adm && S.adm.units ? S.adm.units : "counties";
+    const unit = S.adm && S.adm.unit ? S.adm.unit : "county";
+    const name = S.country.name;
+    $("w-title").textContent = name;
+    $("w-status").textContent = S.adm === "error" ? `The ${units} of ${name} could not be loaded. Check the connection and pick the country again.`
+      : !S.adm ? `Loading the ${units} of ${name}...`
+        : list.length ? `Barns are mapped in ${plural(list.length, "imported " + unit, "imported " + units)} of ${name}. They are listed first in the search bar.`
+          : `No barns are mapped in ${name} yet. Import any ${unit} to map its barns.`;
+    $("w-unit").textContent = (/^[aeiou]/.test(unit) ? "an " : "a ") + unit;
+  }
   function openDialog(id) { $(id).hidden = false; $("scrim").hidden = false; const f = $(id).querySelector("input, button.close"); if (f) f.focus(); }
   function closeDialog(id) { $(id).hidden = true; $("scrim").hidden = $("imp").hidden && $("help").hidden; }
   function impMsg(t, err) { $("imp-msg").textContent = t; $("imp-msg").classList.toggle("err", !!err); $("imp-msg").hidden = !t; }
@@ -737,10 +773,13 @@
     $("county-body").addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]");
       if (b && b.dataset.act === "import") openImport();
-      if (b && b.dataset.act === "help") openDialog("help");
     });
-    $("help-btn").addEventListener("click", () => openDialog("help"));
-    $("imp-help").addEventListener("click", () => openDialog("help"));
+    document.addEventListener("click", (e) => { const b = e.target.closest("[data-help]"); if (b) openHelp(b.dataset.help); });
+    $("help-btn").addEventListener("click", () => openHelp("import"));
+    ["import", "key"].forEach((t) => $("tab-" + t).addEventListener("click", () => openHelp(t)));
+    $("help-tabs").addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") openHelp($("tab-import").getAttribute("aria-selected") === "true" ? "key" : "import");
+    });
     $("imp-close").addEventListener("click", () => closeDialog("imp"));
     $("help-close").addEventListener("click", () => closeDialog("help"));
     $("scrim").addEventListener("click", () => { closeDialog("help"); closeDialog("imp"); });

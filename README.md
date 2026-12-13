@@ -65,7 +65,9 @@ The explorer is a static page built with HTML, CSS and vanilla JS. MapLibre GL J
 
 ## Other countries
 
-The country button left of the search box switches country. County boundaries for every country except Brazil come from geoBoundaries (fetched by the browser when a country is picked; `scripts/build_world_data.py` writes the country list). Brazil keeps its IBGE counties and CEP search.
+The country button left of the search box lists all 233 countries and territories and flies the map to the one picked. `scripts/build_world_data.py` writes the list with each country's best boundary level and a map frame (date-line safe, small outlying islands left out). For every country except Brazil, the search bar lists that country's counties, districts or provinces from geoBoundaries (fetched by the browser): click it to see them all, type to filter. Clicking a county on the map also works. Places with no subdivisions, such as Aruba, are one importable area. Brazil keeps its IBGE counties, CEP search and county list.
+
+Outside Brazil the side panel holds the import steps and opens the help panel, which has two tabs: how to import data, and how to get an Earth Engine API key.
 
 Barns are shipped for Brazil only. Any other county can be imported from its county page with **Import data**:
 
