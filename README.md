@@ -101,13 +101,76 @@ Rebuild the app data with `scripts/build_app_data.py` after `scripts/build_viewe
 
 The EPSG:5880 definition in proj4js was checked against pyproj on 5 points. The largest difference was below 0.0001 m.
 
-## Not done
+## Credits declaration
 
-These parts of the project were not run or built:
 
-- Precision measurement: not measured.
-- Cross-source agreement: not run.
-- IBGE join: not run.
-- Licences: not verified.
+### Libraries shipped in the web app
 
-There is no classifier, no satellite imagery and no farm statistics.
+Vendored in `viewer/vendor/`. Their licence files sit next to them, and `VERSIONS.md` gives the source of each.
+
+| Library | Version | Used for | Licence |
+|---|---|---|---|
+| MapLibre GL JS | 5.24.1 | 3D globe map, barn extrusions | BSD 3-Clause |
+| proj4js | 2.12.1 | Map projections (EPSG:5880, UTM) | MIT |
+| polygon-clipping | 0.15.7 | Clipping footprints to county lines, overlap areas in the browser importer | MIT |
+
+### Python libraries
+
+Used by the pipeline, the data build scripts and the tests. Licences are as given in each installed package's metadata.
+
+| Library | Version | Used for | Licence |
+|---|---|---|---|
+| earthengine-api | 1.7.56 | Google Open Buildings and WorldCover through Earth Engine | Apache 2.0 |
+| geopandas | 1.2.1 | Reading and writing footprint files | BSD 3-Clause |
+| shapely | 2.2.0 | Footprint geometry | BSD 3-Clause |
+| pyproj | 3.8.0 | Projections | MIT |
+| pandas | 3.1.2 | Tables | BSD 3-Clause |
+| numpy | 2.5.5 | Arrays | BSD 3-Clause (with bundled 0BSD, MIT, Zlib and CC0 parts) |
+| scipy | 1.18.1 | Neighbour search (cKDTree) | BSD 3-Clause |
+| PyYAML | 6.0.4 | Reading `config.yaml` | MIT |
+| requests | 2.34.2 | Downloads | Apache 2.0 |
+| mercantile | 1.2.1 | Map tile quadkeys for Microsoft footprints | BSD 3-Clause |
+| pyarrow | 26.0.1 | Parquet cache | Apache 2.0 |
+| matplotlib | 3.11.2 | Summary plots | Matplotlib licence (PSF-based) |
+| pytest | 9.2.0 | Tests | MIT |
+
+### Datasets
+
+| Dataset | Used for | Licence or terms |
+|---|---|---|
+| Google Open Buildings v3 | Building footprints | CC BY 4.0 (also offered under ODbL 1.0) |
+| Microsoft Global ML Building Footprints, release 2026-02-03 | Building footprints | ODbL 1.0 |
+| ESA WorldCover v200 (10 m) | Built-up land exclusion | CC BY 4.0 |
+| IBGE boundaries and municipality list | Brazilian states and counties, county search | IBGE open data, free use with attribution |
+| geoBoundaries (gbOpen) | Country outlines and county boundaries outside Brazil | Open licences listed per boundary in geoBoundaries metadata; gbOpen includes only boundaries with open licences |
+| Outbreak records on the barn cards | Dated disease events with distances | Facts taken from public government and industry pages. Each record links to its source. |
+
+### Map imagery and online services
+
+| Service | Used for | Terms |
+|---|---|---|
+| Esri World Imagery and World Boundaries and Places | Satellite basemap and place labels | Esri terms of use, with attribution shown on the map (Esri, Maxar, Earthstar Geographics) |
+| Google Earth Engine | Footprint and land-cover access, in the pipeline and the browser importer | Earth Engine terms of service; users supply their own key |
+| ViaCEP | Brazilian postal code (CEP) lookup | Free public API |
+| Netlify | Hosting, and the `/ms/` proxy to Microsoft's footprint server | Netlify terms of service |
+
+Source credits are also shown in the app, behind the map's "i" button.
+
+### AI tools
+
+- **Claude Code (Anthropic), with the Claude Opus model.** Used as a coding and writing assistant throughout. It wrote and revised:
+  - the Python pipeline and data build scripts
+  - the web app (HTML, CSS and JavaScript)
+  - the JavaScript port of the county importer that runs in the browser
+- **Design skills for Claude Code** in `.claude/skills/`. These are instruction files that guided Claude Code's design and review of the interface. None of them is shipped in the app.
+
+  | Skill | Licence |
+  |---|---|
+  | frontend-design | Apache 2.0 |
+  | impeccable | Apache 2.0 |
+  | hallmark | MIT |
+  | unslop | CC BY 4.0 |
+  | ui-styling | MIT |
+  | gsap-* skills | MIT |
+  | taste-skill (github.com/Leonxlnx/taste-skill) | MIT |
+  | ui-ux-pro-max (github.com/nextlevelbuilder/ui-ux-pro-max-skill) | MIT |
