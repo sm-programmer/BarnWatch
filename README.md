@@ -35,7 +35,7 @@ python -m venv .venv
 set EE_PROJECT=awesome-flash-510515-b6
 make all            # or run the commands in the Makefile one by one
 .venv/Scripts/python scripts/build_app_data.py
-make viewer-serve   # then open http://localhost:8000/
+.venv/Scripts/python scripts/serve.py   # then open http://localhost:8000/ (also runs county imports)
 ```
 
 `make` targets: `test`, `candidates`, `check-regression`, `viewer-data`, `viewer-test`, `viewer-serve`, `all`.
@@ -49,25 +49,41 @@ The explorer is a static page built with HTML, CSS and vanilla JS. MapLibre GL J
 - **Starting view.** A satellite globe of Brazil. Users search any of the 5,571 counties by name, or look up a CEP through ViaCEP. They can also open one of the 10 counties with mapped barns.
 - **Barns.** The two footprint sources are merged into one set of 498 structures, with 105 duplicates removed. Each structure is drawn in 3D: walls from the real footprint and a stepped gable roof coloured by threat level.
 - **Data cards.** Each structure has its own card showing its threat level (Low, Moderate, High or Severe, with a score out of 100), a breakdown of the six risk factors behind the level (including barn size), a likely housing type inferred from shape, the diseases that type carries with dated outbreak records and distances, neighbourhood counts and measurements.
-- **Threat level.** A layout-based spread-risk score, built from percentile ranks of five factors:
+- **Threat level.** A layout-based spread-risk score, built from percentile ranks of six factors:
 
   | Factor | Weight |
   |---|---|
-  | Barns within 3 km | 30% |
-  | Barns within 10 km | 20% |
-  | Barn roof area within 3 km | 20% |
-  | Group size | 15% |
+  | Barns within 3 km | 25% |
+  | Barns within 10 km | 15% |
+  | Barn roof area within 3 km | 15% |
+  | Sheds on the same site | 15% |
   | Closeness of the nearest barn | 15% |
+  | Size of the barn | 15% |
 
-  The score is an estimate, not observed disease. The app says so in the status strip and on every card.
+  The score is an estimate, not observed disease.
 - **Outbreak scenario.** Users pick a site for a hypothetical confirmed case. The app draws the 3 km protection zone and 10 km surveillance zone used in the official response, counts the barns and housing area inside each, and lists the closest farms to visit first.
+
+## Other countries
+
+The country button left of the search box switches country. County boundaries for every country except Brazil come from geoBoundaries (fetched by the browser when a country is picked; `scripts/build_world_data.py` writes the country list). Brazil keeps its IBGE counties and CEP search.
+
+Barns are shipped for Brazil only. Any other county can be imported from its county page with **Import data**:
+
+- Run the app with `scripts/serve.py`, not `http.server`. It serves `viewer/` on 127.0.0.1 and adds a small import API. It refuses requests from other websites.
+- The user gives a Google Earth Engine service-account key (.json), or a project ID on a machine that has run `earthengine authenticate`. The **?** button in the top bar explains how to get one. The key stays in memory for that one job and is never written to disk or logged.
+- `src/farmfinder/region_import.py` downloads the county's Google Open Buildings footprints (Earth Engine) and Microsoft footprints (public manifest), applies the frozen `config.yaml` rules in the county's UTM zone, merges the sources, scores the barns and builds 3D geometry with the same functions as the Brazil app. It writes `viewer/data/regions/<key>/` and `index.json` (gitignored); the map loads them on start.
+- Differences from the Brazil pipeline are listed in each pack's `meta.json`: Google density uses Earth Engine centroids, land cover is sampled only for barn-shaped footprints outside dense areas, Google footprints need confidence of at least 0.70, invalid footprints are skipped and counted. Threat levels rank barns within the imported county only. Outbreak records are shown for Brazil only.
+- Limits: counties up to 25,000 km² and 2,000,000 Google buildings.
+
+Tested end to end on Naranjal, Paraguay (632 km²): 16 structures in about 10 s, with 5 cross-source duplicates merged.
 
 Source credits sit behind the map's "i" button. The footprint licences (CC BY 4.0 and ODbL) and the imagery terms require them.
 
 Deep links for demos:
 - `?county=<IBGE id>`
 - `?barn=<id>`
-- `?drill=<lon>,<lat>`
+- `?drill=<lon>,<lat>` or `?drill=<barn id>`
+- `?country=<ISO3>`
 
 Rebuild the app data with `scripts/build_app_data.py` after `scripts/build_viewer_data.py`.
 

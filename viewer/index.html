@@ -13,10 +13,25 @@
     <h1>BarnWatch</h1>
     <span class="subtitle">Modeling viral risk for livestock barns across the planet</span>
   </div>
+  <div class="tools">
+  <div class="country">
+    <button class="cbtn" id="country-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="cpop" title="Change country">
+      <span id="country-name">Brazil</span>
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    </button>
+    <div class="cpop" id="cpop" hidden>
+      <input id="cq" type="search" autocomplete="off" spellcheck="false" placeholder="Search a country" aria-label="Search a country">
+      <ul id="clist2" class="clist2" role="listbox" aria-label="Countries"></ul>
+    </div>
+  </div>
   <div class="search" role="search">
     <svg class="sicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6"/></svg>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search a county or CEP (e.g. Toledo, 85900-000)" aria-label="Search a county or CEP">
     <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+  </div>
+  <button class="iconbtn" id="help-btn" aria-label="Help: importing another country" title="Help: importing another country">
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.1 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.7.6-.7 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>
+  </button>
   </div>
 </header>
 <div class="status" id="status" role="status"></div>
@@ -28,7 +43,7 @@
 <aside class="panel" id="panel">
   <section class="sec" id="view-start">
     <h2>Pick a county to begin</h2>
-    <p class="lead">Search any county or CEP in Brazil, or open one of the counties with mapped barns.</p>
+    <p class="lead" id="start-lead">Search any county or CEP in Brazil, or open one of the counties with mapped barns.</p>
     <ul class="clist" id="county-list"></ul>
     <p class="hint" id="coverage-note"></p>
   </section>
@@ -64,6 +79,50 @@
     <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
   </button>
   <div id="card-body"></div>
+</article>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<article class="dialog" id="imp" role="dialog" aria-modal="true" aria-labelledby="imp-h" hidden>
+  <button class="close" id="imp-close" aria-label="Close">
+    <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <h2 id="imp-h">Import data</h2>
+  <p class="dtitle" id="imp-title"></p>
+  <p class="hint">Downloads the building outlines and land cover for this county, finds barn-like structures with the same rules used for Brazil, and scores their threat levels. Counties up to 25,000 km&sup2;. Large or built-up counties take longer.</p>
+  <div id="imp-noserver" class="empty" hidden>
+    Importing runs on this computer through the app's local server, which is not running. Close this page, open a terminal in the project folder and run
+    <code>.venv/Scripts/python scripts/serve.py</code>
+    then open <span class="mono">http://localhost:8000</span>. Open Help for the full steps.
+  </div>
+  <form id="imp-form" hidden>
+    <label class="fld"><span>Earth Engine key file (.json)</span><input id="imp-key" type="file" accept=".json,application/json"></label>
+    <div class="or">or, if you have signed in to Earth Engine on this computer</div>
+    <label class="fld"><span>Google Cloud project ID</span><input id="imp-project" type="text" autocomplete="off" spellcheck="false" placeholder="my-project-123"></label>
+    <p class="hint">The key is sent only to the server on this computer, used for this download and then discarded. It is never saved.</p>
+    <div class="simbtns"><button class="btn primary" id="imp-go" type="submit">Download and build</button><button class="btn" id="imp-help" type="button">How to get a key</button></div>
+  </form>
+  <p class="imsg" id="imp-msg" role="status" hidden></p>
+  <pre class="ilog" id="imp-log" hidden></pre>
+</article>
+
+<article class="dialog wide" id="help" role="dialog" aria-modal="true" aria-labelledby="help-h" hidden>
+  <button class="close" id="help-close" aria-label="Close">
+    <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+  </button>
+  <h2 id="help-h">Importing another country</h2>
+  <p class="lead">Barns are mapped for western Paraná, Brazil. You can map a county anywhere else with your own free Google Earth Engine key. The data is public; the key only identifies you to Earth Engine.</p>
+  <ol class="steps">
+    <li><b>Start the app with its local server.</b> In a terminal in the project folder run <code>.venv/Scripts/python scripts/serve.py</code> and open <span class="mono">http://localhost:8000</span>. Importing does not work when the page is served any other way.</li>
+    <li><b>Register for Earth Engine.</b> Go to <a href="https://code.earthengine.google.com/register" target="_blank" rel="noopener">code.earthengine.google.com/register</a>, sign in with a Google account and register a Google Cloud project for noncommercial or research use. It is free. Note the project ID.</li>
+    <li><b>Turn on the Earth Engine API</b> for that project at <a href="https://console.cloud.google.com/apis/library/earthengine.googleapis.com" target="_blank" rel="noopener">console.cloud.google.com</a>.</li>
+    <li><b>Create a service account.</b> In the Cloud console open IAM &amp; Admin, then Service Accounts, then Create service account. Give it the roles <i>Earth Engine Resource Viewer</i> and <i>Service Usage Consumer</i>.</li>
+    <li><b>Download its key.</b> Open the service account, go to Keys, choose Add key, then Create new key, then JSON. A .json file downloads. Keep it private, like a password.</li>
+    <li><b>Import a county.</b> Pick a country with the button left of the search box, then search or click a county. Choose Import data, select the .json key file and choose Download and build. Progress appears in the panel. When it finishes, the county's barns appear on the map with threat cards, like Brazil.</li>
+  </ol>
+  <p class="hint"><b>Shortcut:</b> if you have already run <code>earthengine authenticate</code> on this computer, skip steps 4 and 5 and enter your project ID instead of a key file.</p>
+  <p class="hint"><b>Coverage:</b> building outlines exist for most of the world, with the most detail in Africa, Latin America and South and Southeast Asia. Threat levels in an imported county are ranked against the barns in that county only, and outbreak records are shown for Brazil only.</p>
+  <p class="hint"><b>If it fails:</b> "Earth Engine refused the key" usually means the project is not registered for Earth Engine, the API is off, or the service account lacks the two roles. Very large or crowded counties can hit download limits; try a smaller neighbouring county.</p>
 </article>
 
 <script src="vendor/maplibre-gl.js"></script>

@@ -29,13 +29,15 @@
     nd: { name: "Newcastle disease", status: "Recorded in southern Brazil", warn: true,
       note: (p) => `Spreads by contact, short-range aerosols and shared equipment. The nearest barn is ${F.int(p.nearest_m)} m away.` },
     csf: { name: "Classical swine fever", status: "Paraná is in the free zone", warn: false,
+      alt: () => "Spreads through moving live pigs, pork products and contact between nearby herds.",
       note: (p) => `Paraná sits in Brazil's officially recognised free zone. The likely way in is moving live pigs or pork from the north-east.${p.group_size > 1 ? ` Once inside, ${F.int(p.group_size)} sheds on one site would share it quickly.` : ""}` },
     asf: { name: "African swine fever", status: "Absent from Brazil", warn: false,
+      alt: () => "Spreads through pigs, pork products, feed and trucks, and survives a long time in meat and on equipment.",
       note: () => "The likely way in is imported pork products, feed or trucks. No record points to it near this barn." },
   };
   const HOUSING = {
     poultry: { label: "Likely poultry house", show: ["hpai", "nd"],
-      text: (p) => `Long, narrow house, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Broiler and layer houses in Brazil have this shape, so poultry diseases are shown and pig diseases are left out.` },
+      text: (p) => `Long, narrow house, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Broiler and layer houses${p.country ? "" : " in Brazil"} have this shape, so poultry diseases are shown and pig diseases are left out.` },
     pig: { label: "Likely pig barn", show: ["csf", "asf"],
       text: (p) => `Shorter shed, ${F.int(p.length_m)} by ${F.int(p.width_m)} m. Pig finishing and nursery barns usually have this shape, so pig diseases are shown and poultry diseases are left out.` },
     unclear: { label: "Use unclear", show: ["hpai", "nd", "csf", "asf"],
@@ -53,7 +55,8 @@
   const fly = (opts) => (REDUCE ? map.jumpTo(opts) : map.flyTo(opts));
 
   const S = { props: [], byId: {}, meta: null, counties: {}, munis: [], pr: null, states: null,
-    county: null, selected: null, armed: false, outbreak: null, in3: [], in10: [] };
+    county: null, selected: null, armed: false, outbreak: null, in3: [], in10: [],
+    country: { iso: "BRA", name: "Brazil" }, countries: [], adm: null, packs: [], foreign: null, base: null };
 
   async function getJSON(url) {
     const r = await fetch(url);
@@ -113,6 +116,10 @@
     map.addSource("walls", { type: "geojson", data: walls });
     map.addSource("roofs", { type: "geojson", data: roofs });
     map.addSource("sel", { type: "geojson", data: fc() });
+    map.addSource("adm", { type: "geojson", data: fc() });
+    map.addSource("packb", { type: "geojson", data: fc() });
+    map.addLayer({ id: "adm-fill", type: "fill", source: "adm", paint: { "fill-color": "#000", "fill-opacity": 0 } });
+    map.addLayer({ id: "adm-line", type: "line", source: "adm", paint: { "line-color": "#ffffff", "line-width": 0.6, "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.25, 8, 0.35] } });
     map.addLayer({ id: "states-line", type: "line", source: "states", paint: { "line-color": "#ffffff", "line-width": 1, "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.45, 9, 0.15] } });
     map.addLayer({ id: "pr-fill", type: "fill", source: "pr", paint: { "fill-color": "#000", "fill-opacity": 0 } });
     map.addLayer({ id: "pr-line", type: "line", source: "pr", minzoom: 5.5, paint: { "line-color": "#ffffff", "line-width": 0.6, "line-opacity": 0.3 } });
@@ -120,6 +127,8 @@
       paint: { "fill-color": LC.Moderate, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.35, 9, 0.08, 12, 0] } });
     map.addLayer({ id: "an-line", type: "line", source: "pr", filter: ["in", ["get", "id"], ["literal", analysedIds]],
       paint: { "line-color": LC.Moderate, "line-width": 1.4, "line-opacity": 0.85 } });
+    map.addLayer({ id: "packb-fill", type: "fill", source: "packb", paint: { "fill-color": LC.Moderate, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.35, 9, 0.08, 12, 0] } });
+    map.addLayer({ id: "packb-line", type: "line", source: "packb", paint: { "line-color": LC.Moderate, "line-width": 1.4, "line-opacity": 0.85 } });
     map.addLayer({ id: "csel-line", type: "line", source: "csel", paint: { "line-color": "#ffffff", "line-width": 2.5 } });
     map.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": LC.Severe, "fill-opacity": ["match", ["get", "km"], 3, 0.16, 0.07] } });
     map.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": LC.Severe, "line-width": 1.6 } });
@@ -144,10 +153,15 @@
     return `<div class="bar">${LV.map((l) => `<span style="width:${(100 * (levels[l] || 0)) / Math.max(1, total)}%;background:${LC[l]}"></span>`).join("")}</div>`;
   }
   function renderStart() {
-    const list = Object.entries(S.counties).sort((a, b) => b[1].count - a[1].count);
+    const br = isBR();
+    const list = Object.entries(S.counties).filter(([, c]) => (br ? !c.iso3 : c.iso3 === S.country.iso)).sort((a, b) => b[1].count - a[1].count);
+    $("start-lead").textContent = br ? BR_LEAD : `Search a county in ${S.country.name}, or click one on the map.`;
     $("county-list").innerHTML = list.map(([id, c]) =>
       `<li tabindex="0" data-id="${id}"><div class="row"><span>${F.esc(c.name)}</span><span class="n">${plural(c.count, "barn", "barns")}</span></div>${levelBar(c.levels, c.count)}</li>`).join("");
-    $("coverage-note").textContent = `Barns are mapped in ${list.length} counties of western Paraná. Other counties can be searched, but show no barns yet.`;
+    $("coverage-note").textContent = br ? `Barns are mapped in ${list.length} counties of western Paraná. Other counties can be searched, but show no barns yet.`
+      : list.length ? `Barns are mapped in ${plural(list.length, "imported county", "imported counties")} of ${S.country.name}. Open any other county to import it.`
+        : S.adm === "error" ? `County boundaries for ${S.country.name} could not be loaded. Check the connection and pick the country again.`
+          : `No barns are mapped in ${S.country.name} yet. Open a county and choose Import data to download its barns.`;
   }
   function showStart() {
     S.county = null;
@@ -162,7 +176,14 @@
     $("cname").textContent = name;
     const ps = S.props.filter((p) => p.county_id === id);
     if (!ps.length) {
-      $("county-body").innerHTML = `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Mapping currently covers ${Object.keys(S.counties).length} counties of western Paraná. Go back to the county list to explore them.</div>`;
+      const imported = S.counties[id];
+      $("county-body").innerHTML = imported && !isBR()
+        ? `<div class="empty">Imported: no barn-like structures were found in ${F.esc(name)}. Its buildings were checked with the same shape, density and land-cover rules as Brazil. Built-up or forested counties often have none.` +
+          `<div class="simbtns"><button class="btn" data-act="import">Import again</button></div></div>`
+        : isBR()
+        ? `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Mapping currently covers ${Object.keys(S.counties).filter((k) => !S.counties[k].iso3).length} counties of western Paraná. Go back to the county list to explore them.</div>`
+        : `<div class="empty">No barns are mapped in ${F.esc(name)} yet. Import this county to download its building outlines and find its barns. It takes a few minutes and needs a free Earth Engine key.` +
+          `<div class="simbtns"><button class="btn primary" data-act="import">Import data</button><button class="btn" data-act="help">How to get a key</button></div></div>`;
       return;
     }
     const lv = {};
@@ -174,7 +195,7 @@
       levelBar(lv, ps.length) +
       `<div class="lvlgrid">${LV.map((l) => `<div style="--c:${LC[l]}"><b>${F.int(lv[l])}</b><small>${l}</small></div>`).join("")}</div>` +
       `<div class="label">Highest risk barns</div><ul class="toplist">${top.map((p) =>
-        `<li data-id="${p.id}"><span class="pill" style="--c:${LC[p.level]}">${p.level}</span><span>Barn <span class="mono">${p.id}</span><br><span class="meta">${plural(p.n3, "barn", "barns")} within 3 km</span></span><span class="mono">${F.int(p.score)}</span></li>`).join("")}</ul>`;
+        `<li data-id="${p.id}"><span class="pill" style="--c:${LC[p.level]}">${p.level}</span><span>Barn <span class="mono">${p.label || p.id}</span><br><span class="meta">${plural(p.n3, "barn", "barns")} within 3 km</span></span><span class="mono">${F.int(p.score)}</span></li>`).join("")}</ul>`;
     F.tick($("cbig"), ps.length);
   }
 
@@ -220,6 +241,7 @@
   }
   function onSearchInput() {
     const v = $("q").value.trim();
+    if (!isBR()) return foreignSuggest(v);
     const digits = v.replace(/\D/g, "");
     if (/^\d{5}-?\d{0,3}$/.test(v)) {
       renderSuggest([{ msg: digits.length === 8 ? `Press Enter to look up CEP ${digits.slice(0, 5)}-${digits.slice(5)}` : "Type all 8 digits of the CEP" }]);
@@ -250,6 +272,7 @@
   function pickSuggest(i) {
     const it = ($("suggest")._items || [])[i];
     if (!it || it.msg) return;
+    if (it.f) { $("q").value = it.name; selectForeign(it.f); return; }
     $("q").value = `${it.name}, ${it.uf}`;
     selectCounty(it.id, `${it.name}, ${it.uf}`);
   }
@@ -264,7 +287,7 @@
   function scenarioLine(p) {
     if (!S.outbreak) return "";
     if (S.outbreak.src === p.id) return `<div class="scen in3"><b>This barn is the simulated case.</b>${impactText(S.impact)}</div>`;
-    const d = Math.hypot(p.x_m - S.outbreak.x, p.y_m - S.outbreak.y);
+    const d = distM(p);
     if (d <= ZONES[0] * 1000) return `<div class="scen in3">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[0]} km protection zone. Movement would stop and the farm would be inspected first.</div>`;
     if (d <= ZONES[1] * 1000) return `<div class="scen">Scenario: ${F.km(d)} km from the simulated case, inside the ${ZONES[1]} km surveillance zone. The farm would be tested and need permits to move animals.</div>`;
     return `<div class="scen" style="background:#1c232d;color:var(--muted)">Scenario: ${F.km(d)} km from the simulated case, outside both zones.</div>`;
@@ -275,8 +298,8 @@
       .sort((a, b) => b.pts - a.pts);
     const top = rows.filter((r) => r.pct >= 0.6).slice(0, 2).map((r) => FACTORS[r.k].drv(p));
     const low = rows.filter((r) => r.pct < 0.35).sort((a, b) => a.pct - b.pct)[0];
-    const rank = Math.round(p.score_pct * 100);
-    let lead = `Ranks above ${rank}% of mapped barns. `;
+    const rank = Math.min(99, Math.round(p.score_pct * 100));
+    let lead = `Ranks above ${rank}% of ${p.country ? "barns mapped in this county" : "mapped barns"}. `;
     lead += top.length ? `Driven mainly by ${top.join(" and ")}.` : `No single factor stands out; it sits near the middle on most of them.`;
     if (low) lead += ` Held down by ${FACTORS[low.k].name.toLowerCase()} (${FACTORS[low.k].val(p)}), which is lower than for most barns.`;
     const rank1 = (v) => (v >= 0.5 ? `top ${Math.max(1, Math.round((1 - v) * 100))}%` : `bottom ${Math.max(1, Math.round(v * 100))}%`);
@@ -288,12 +311,12 @@
   }
   function diseaseHtml(p) {
     const h = HOUSING[p.housing] || HOUSING.unclear;
-    const recs = S.meta.outbreaks || [];
+    const recs = p.country ? [] : S.meta.outbreaks || [];
     return `<div class="house"><b>${h.label}</b><p>${h.text(p)}</p></div><div class="dz">${h.show.map((k) => {
       const d = DISEASES[k];
       const rs = recs.filter((o) => o.disease === k).map((o) => ({ o, km: haversineKm(p.lat, p.lon, o.lat, o.lon) })).sort((a, b) => a.km - b.km);
-      return `<div><div class="dzh"><b>${d.name}</b><span class="chip${d.warn ? " warn" : ""}">${d.status}</span></div>` +
-        `<p>${d.note(p)}</p>${rs.map(({ o, km }) => `<p class="rec"><span class="mono">${F.int(Math.round(km / 10) * 10)} km</span> ${F.esc(o.place)}, ${F.esc(o.date)}. ${F.esc(o.what)}. <a href="${F.esc(o.source)}" target="_blank" rel="noopener">Source</a></p>`).join("")}</div>`;
+      return `<div><div class="dzh"><b>${d.name}</b>${p.country ? "" : `<span class="chip${d.warn ? " warn" : ""}">${d.status}</span>`}</div>` +
+        `<p>${p.country && d.alt ? d.alt(p) : d.note(p)}</p>${p.country ? `<p class="rec">No outbreak records are loaded for ${F.esc(p.county.split(", ").pop())}.</p>` : ""}${rs.map(({ o, km }) => `<p class="rec"><span class="mono">${F.int(Math.round(km / 10) * 10)} km</span> ${F.esc(o.place)}, ${F.esc(o.date)}. ${F.esc(o.what)}. <a href="${F.esc(o.source)}" target="_blank" rel="noopener">Source</a></p>`).join("")}</div>`;
     }).join("")}</div>`;
   }
   function openCard(id, fly) {
@@ -304,7 +327,7 @@
     const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
     $("card-body").innerHTML =
       `<div class="hd" style="--c:${LC[p.level]}"><div class="kind">Barn-like structure${p.county ? ", " + F.esc(p.county) : ""}</div>` +
-      `<div class="ttl">Barn <span class="mono">${p.id}</span></div>` +
+      `<div class="ttl">Barn <span class="mono">${p.label || p.id}</span></div>` +
       `<div class="label">Disease spread threat</div><div class="threat" style="--c:${LC[p.level]}"><span class="lvl">${p.level}</span><span class="sc">score ${F.int(p.score)} of 100</span></div>${meter(p.score)}${scenarioLine(p)}</div>` +
       `<div class="bd"><h3>Why this level</h3>${whyHtml(p)}` +
       `<h3>Diseases to watch</h3>${diseaseHtml(p)}` +
@@ -329,7 +352,22 @@
   }
 
   /* ---------- outbreak scenario ---------- */
+  function distM(p) {
+    const o = S.outbreak;
+    return p.crs || o.geo ? haversineKm(p.lat, p.lon, o.lat, o.lon) * 1000 : Math.hypot(p.x_m - o.x, p.y_m - o.y);
+  }
+  function geoRing(lon, lat, r) {
+    const out = [], R = 6371008.8, d = r / R, la = (lat * Math.PI) / 180, lo = (lon * Math.PI) / 180;
+    for (let i = 0; i <= 96; i++) {
+      const b = (i / 96) * 2 * Math.PI;
+      const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+      const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+      out.push([(lo2 * 180) / Math.PI, (la2 * 180) / Math.PI]);
+    }
+    return out;
+  }
   function ringCoords(x, y, r) {
+    if (S.outbreak && S.outbreak.geo) return geoRing(S.outbreak.lon, S.outbreak.lat, r);
     const out = [];
     for (let i = 0; i <= 96; i++) {
       const a = (i / 96) * 2 * Math.PI;
@@ -374,9 +412,10 @@
   function placeOutbreak(lon, lat, srcId) {
     setArmed(false);
     const src = srcId ? S.byId[srcId] : null;
-    const [x, y] = src ? [src.x_m, src.y_m] : P.toXY(lon, lat);
-    S.outbreak = { lon, lat, x, y, src: srcId || null };
-    const ds = S.props.filter((p) => p.id !== srcId).map((p) => ({ p, d: Math.hypot(p.x_m - x, p.y_m - y) })).sort((a, b) => a.d - b.d);
+    const geo = src ? !!src.crs : !isBR();
+    const [x, y] = src && !geo ? [src.x_m, src.y_m] : P.toXY(lon, lat);
+    S.outbreak = { lon: src ? src.lon : lon, lat: src ? src.lat : lat, x, y, src: srcId || null, geo };
+    const ds = S.props.filter((p) => p.id !== srcId).map((p) => ({ p, d: distM(p) })).sort((a, b) => a.d - b.d);
     S.impact = impactOf(ds, src);
     S.in3 = ds.filter((o) => o.d <= ZONES[0] * 1000).map((o) => o.p.id).concat(srcId ? [srcId] : []);
     S.in10 = ds.filter((o) => o.d > ZONES[0] * 1000 && o.d <= ZONES[1] * 1000).map((o) => o.p.id);
@@ -385,14 +424,14 @@
     map.setPaintProperty("dots", "circle-color", levelColor(true));
     const near = ds.filter((o) => o.d <= ZONES[1] * 1000).slice(0, 6);
     $("sim-out").innerHTML =
-      (src ? `<p class="simsrc">Simulated case: Barn <span class="mono">${src.id}</span>${src.county ? ", " + F.esc(src.county) : ""}</p>` : "") +
+      (src ? `<p class="simsrc">Simulated case: Barn <span class="mono">${src.label || src.id}</span>${src.county ? ", " + F.esc(src.county) : ""}</p>` : "") +
       `<div class="zones"><div style="--c:${LC.Severe}"><b id="z3">0</b><small>${src ? "other " : ""}barns in the ${ZONES[0]} km protection zone</small></div>` +
       `<div style="--c:${LC.High}"><b id="z10">0</b><small>more in the ${ZONES[1]} km surveillance zone</small></div></div>` +
       `<p class="impact">${impactText(S.impact)}</p>` +
       (near.length
         ? `<div class="label" style="margin-top:16px">Closest barns</div><ul class="toplist">${near.map((o) => {
             const z1 = o.d <= ZONES[0] * 1000;
-            return `<li data-id="${o.p.id}"><span class="pill" style="--c:${z1 ? LC.Severe : LC.High}">${z1 ? ZONES[0] : ZONES[1]} km</span><span>Barn <span class="mono">${o.p.id}</span></span><span class="mono">${F.km(o.d)} km</span></li>`;
+            return `<li data-id="${o.p.id}"><span class="pill" style="--c:${z1 ? LC.Severe : LC.High}">${z1 ? ZONES[0] : ZONES[1]} km</span><span>Barn <span class="mono">${o.p.label || o.p.id}</span></span><span class="mono">${F.km(o.d)} km</span></li>`;
           }).join("")}</ul>`
         : `<p class="hint">No mapped barns within ${ZONES[1]} km. Barns are mapped only in the ${Object.keys(S.counties).length} analysed counties.</p>`);
     F.tick($("z3"), S.impact.n3);
@@ -425,6 +464,12 @@
       if (S.armed) { placeOutbreak(e.lngLat.lng, e.lngLat.lat); return; }
       const hit = map.queryRenderedFeatures(e.point, { layers: CLICKABLE });
       if (hit.length) { openCard(hit[0].properties.id, false); return; }
+      if (!isBR()) {
+        const a = map.queryRenderedFeatures(e.point, { layers: ["adm-fill"] })[0];
+        const f = a && S.adm && S.adm.features && S.adm.features.find((x) => x.properties.id === String(a.properties.id));
+        if (f && packKey(S.country.iso, f.properties.id) !== S.county && map.getZoom() < 12) selectForeign(f);
+        return;
+      }
       const c = map.queryRenderedFeatures(e.point, { layers: ["pr-fill"] })[0];
       if (c && c.properties.id !== S.county && map.getZoom() < 12) selectCounty(c.properties.id, `${c.properties.name}, ${c.properties.uf}`);
     });
@@ -433,7 +478,7 @@
         if (S.armed) return;
         map.getCanvas().style.cursor = "pointer";
         const p = S.byId[e.features[0].properties.id];
-        if (p) hover.setLngLat(e.lngLat).setHTML(`Barn <span class="mono">${p.id}</span>, <b style="color:${LC[p.level]}">${p.level}</b>`).addTo(map);
+        if (p) hover.setLngLat(e.lngLat).setHTML(`Barn <span class="mono">${p.label || p.id}</span>, <b style="color:${LC[p.level]}">${p.level}</b>`).addTo(map);
       });
       map.on("mouseleave", l, () => { if (!S.armed) map.getCanvas().style.cursor = ""; hover.remove(); });
     }
@@ -450,22 +495,256 @@
         lis.forEach((li, i) => li.setAttribute("aria-selected", String(i === sugIdx)));
       } else if (e.key === "Enter") {
         const v = $("q").value.trim();
-        if (/^\d{5}-?\d{3}$/.test(v)) lookupCEP(v.replace(/\D/g, ""));
+        if (isBR() && /^\d{5}-?\d{3}$/.test(v)) lookupCEP(v.replace(/\D/g, ""));
         else pickSuggest(sugIdx >= 0 ? Number(lis[sugIdx].dataset.i) : 0);
       } else if (e.key === "Escape") closeSuggest();
     });
     $("suggest").addEventListener("mousedown", (e) => { const li = e.target.closest("li[role=option]"); if (li) { e.preventDefault(); pickSuggest(Number(li.dataset.i)); } });
     document.addEventListener("click", (e) => { if (!e.target.closest(".search")) closeSuggest(); });
-    const openCounty = (li) => selectCounty(li.dataset.id, S.counties[li.dataset.id].name);
+    const openCounty = (li) => {
+      const c = S.counties[li.dataset.id];
+      if (!c.iso3) return selectCounty(li.dataset.id, c.name);
+      const f = S.adm && S.adm.features && S.adm.features.find((x) => packKey(c.iso3, x.properties.id) === li.dataset.id);
+      selectForeign(f || c.boundary);
+    };
     $("county-list").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) openCounty(li); });
     $("county-list").addEventListener("keydown", (e) => { if (e.key === "Enter") { const li = e.target.closest("li"); if (li) openCounty(li); } });
     $("panel").addEventListener("click", (e) => { const li = e.target.closest(".toplist li"); if (li) openCard(li.dataset.id, true); });
-    $("back").addEventListener("click", () => { showStart(); fly(Object.assign({ duration: 1600 }, HOME)); });
+    $("back").addEventListener("click", () => { showStart(); if (isBR()) fly(Object.assign({ duration: 1600 }, HOME)); else flyToCountry(); });
+    wireWorld();
     $("sim").addEventListener("click", () => setArmed(!S.armed));
     $("sim-clear").addEventListener("click", clearOutbreak);
     $("card-close").addEventListener("click", closeCard);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (S.armed) setArmed(false); else closeCard(); } });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!$("help").hidden) closeDialog("help"); else if (!$("imp").hidden) closeDialog("imp");
+      else if (!$("cpop").hidden) closeCountries(); else if (S.armed) setArmed(false); else closeCard();
+    });
     $("panel-toggle").addEventListener("click", () => $("panel-toggle").setAttribute("aria-expanded", String($("panel").classList.toggle("open"))));
+  }
+
+  /* ---------- world: countries, their counties, imported region packs ---------- */
+  const BR_LEAD = "Search any county or CEP in Brazil, or open one of the counties with mapped barns.";
+  const BR_PLACEHOLDER = "Search a county or CEP (e.g. Toledo, 85900-000)";
+  const GB = (iso, lvl) => `https://www.geoboundaries.org/api/current/gbOpen/${iso}/${lvl}/`;
+  const packKey = (iso, id) => `${iso}-${id}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
+  function isBR() { return !S.country || S.country.iso === "BRA"; }
+  const ptFeature = (p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { id: p.id, level: p.level } });
+
+  function renderCountries() {
+    const v = norm($("cq").value.trim());
+    const mapped = new Set(["BRA", ...S.packs.map((p) => p.iso3)]);
+    const items = (S.countries || []).filter(([iso, name]) => !v || norm(name).includes(v) || iso.toLowerCase() === v)
+      .sort((a, b) => (mapped.has(b[0]) - mapped.has(a[0])) || a[1].localeCompare(b[1])).slice(0, 80);
+    $("clist2").innerHTML = items.length
+      ? items.map(([iso, name]) => `<li role="option" tabindex="-1" data-iso="${iso}" data-name="${F.esc(name)}" aria-selected="${iso === S.country.iso}"><span>${F.esc(name)}</span>${mapped.has(iso) ? '<span class="tag">Barns mapped</span>' : ""}</li>`).join("")
+      : `<li class="msg">No country matches that name.</li>`;
+  }
+  function openCountries() {
+    $("cpop").hidden = false;
+    $("country-btn").setAttribute("aria-expanded", "true");
+    $("cq").value = "";
+    renderCountries();
+    $("cq").focus();
+  }
+  function closeCountries() { $("cpop").hidden = true; $("country-btn").setAttribute("aria-expanded", "false"); }
+
+  async function loadAdm(iso) {
+    let last;
+    for (const lvl of ["ADM2", "ADM1"]) {
+      try {
+        const m = await getJSON(GB(iso, lvl));
+        const g = await getJSON(m.simplifiedGeometryGeoJSON || m.gjDownloadURL);
+        g.features = g.features.filter((f) => f.geometry);
+        g.features.forEach((f, i) => (f.properties = { id: String(f.properties.shapeID || f.properties.shapeName || i), name: f.properties.shapeName || "Unnamed" }));
+        g.unit = (m.boundaryCanonical || "").replace(/s$/, "") || (lvl === "ADM2" ? "District" : "Province");
+        return g;
+      } catch (e) { last = e; }
+    }
+    throw last;
+  }
+  function flyToCountry() {
+    if (!S.adm || !S.adm.features || !S.adm.features.length) return;
+    const b = bboxOf({ coordinates: S.adm.features.map((f) => f.geometry.coordinates) });
+    const cam = map.cameraForBounds(b, { padding: { top: 100, bottom: 60, left: 420, right: 80 } });
+    if (cam) fly(Object.assign(cam, { pitch: 0, bearing: 0, duration: 1600, essential: true }));
+  }
+  async function selectCountry(iso, name) {
+    closeCountries();
+    closeCard();
+    closeSuggest();
+    if (iso === S.country.iso && iso !== "BRA") { showStart(); renderStart(); flyToCountry(); return; }
+    S.country = { iso, name };
+    $("country-name").textContent = name;
+    $("q").value = "";
+    $("q").placeholder = isBR() ? BR_PLACEHOLDER : `Search a county in ${name}`;
+    $("q").setAttribute("aria-label", isBR() ? "Search a county or CEP" : `Search a county in ${name}`);
+    $("map").setAttribute("aria-label", `Satellite map of ${name}`);
+    map.getSource("adm").setData(fc());
+    S.adm = null;
+    showStart();
+    renderStart();
+    if (isBR()) { fly(Object.assign({ duration: 1600 }, HOME)); return; }
+    $("coverage-note").textContent = `Loading the counties of ${name}...`;
+    try {
+      const g = await loadAdm(iso);
+      if (S.country.iso !== iso) return;
+      S.adm = g;
+      map.getSource("adm").setData(g);
+      flyToCountry();
+    } catch (e) {
+      if (S.country.iso !== iso) return;
+      S.adm = "error";
+    }
+    renderStart();
+  }
+
+  function foreignSuggest(v) {
+    if (!S.adm) { renderSuggest([{ msg: `Loading the counties of ${S.country.name}...` }]); return; }
+    if (S.adm === "error") { renderSuggest([{ msg: `County boundaries for ${S.country.name} could not be loaded.` }]); return; }
+    if (v.length < 2) { closeSuggest(); return; }
+    const n = norm(v), starts = [], has = [];
+    for (const f of S.adm.features) {
+      const k = norm(f.properties.name);
+      const it = { id: packKey(S.country.iso, f.properties.id), name: f.properties.name, uf: "", f };
+      if (k.startsWith(n)) starts.push(it);
+      else if (has.length < 10 && k.includes(n)) has.push(it);
+    }
+    const items = starts.concat(has).slice(0, 40);
+    items.sort((a, b) => (S.counties[b.id] ? 1 : 0) - (S.counties[a.id] ? 1 : 0));
+    renderSuggest(items.length ? items.slice(0, 10) : [{ msg: "No county matches that name." }]);
+  }
+  function selectForeign(feat) {
+    if (!feat) return;
+    const key = packKey(S.country.iso, feat.properties.id);
+    S.county = key;
+    S.foreign = feat;
+    renderCounty(key, `${feat.properties.name}, ${S.country.name}`);
+    closeSuggest();
+    map.getSource("csel").setData(fc([feat]));
+    const has = !!S.counties[key];
+    const cam = map.cameraForBounds(bboxOf(feat.geometry), { padding: { top: 120, bottom: 60, left: 420, right: 80 } });
+    if (cam) fly(Object.assign(cam, { pitch: has ? 50 : 20, bearing: has ? -12 : 0, duration: 1600, essential: true }));
+  }
+
+  /* imported packs: viewer/data/regions/<key>/ written by scripts/serve.py */
+  async function loadPacks() {
+    let idx = [];
+    try { idx = await getJSON("data/regions/index.json"); } catch (e) { return; }
+    await Promise.allSettled(idx.map(addPack));
+    renderCountries();
+    renderStart();
+  }
+  async function addPack(e) {
+    const base = `data/regions/${encodeURIComponent(e.key)}/`, v = "?v=" + encodeURIComponent(e.created || "");
+    const [st, wa, ro, bd, me] = await Promise.all(["structures.geojson", "walls.geojson", "roofs.geojson", "boundary.geojson", "meta.json"].map((f) => getJSON(base + f + v)));
+    S.props = S.props.filter((p) => p.county_id !== e.key);
+    const props = st.features.map((f) => f.properties);
+    props.forEach((p) => { p.label = p.id.split(":").pop(); S.byId[p.id] = p; });
+    S.props = S.props.concat(props);
+    S.packs = S.packs.filter((p) => p.key !== e.key).concat([{ ...e, meta: me, walls: wa.features, roofs: ro.features, boundary: bd.features }]);
+    S.counties[e.key] = { name: `${e.name}, ${e.country}`, count: props.length, levels: me.levels, iso3: e.iso3,
+      boundary: Object.assign({}, bd.features[0], { properties: { id: String(e.region_id), name: e.name } }) };
+    refreshMapData();
+  }
+  function refreshMapData() {
+    if (!map.getSource("pts")) return;
+    map.getSource("pts").setData(fc(S.props.map(ptFeature)));
+    map.getSource("walls").setData(fc(S.base.walls.features.concat(...S.packs.map((p) => p.walls))));
+    map.getSource("roofs").setData(fc(S.base.roofs.features.concat(...S.packs.map((p) => p.roofs))));
+    map.getSource("packb").setData(fc([].concat(...S.packs.map((p) => p.boundary))));
+  }
+
+  /* import and help panels */
+  function openDialog(id) { $(id).hidden = false; $("scrim").hidden = false; const f = $(id).querySelector("input, button.close"); if (f) f.focus(); }
+  function closeDialog(id) { $(id).hidden = true; $("scrim").hidden = $("imp").hidden && $("help").hidden; }
+  function impMsg(t, err) { $("imp-msg").textContent = t; $("imp-msg").classList.toggle("err", !!err); $("imp-msg").hidden = !t; }
+  async function openImport() {
+    const f = S.foreign;
+    if (!f) return;
+    $("imp-title").textContent = `${f.properties.name}, ${S.country.name}`;
+    $("imp-log").textContent = "";
+    $("imp-log").hidden = true;
+    impMsg("");
+    $("imp-go").disabled = false;
+    openDialog("imp");
+    let ok = false;
+    try { ok = !!(await getJSON("api/ping")).ok; } catch (e) { ok = false; }
+    $("imp-noserver").hidden = ok;
+    $("imp-form").hidden = !ok;
+  }
+  async function startImport(ev) {
+    ev.preventDefault();
+    const file = $("imp-key").files[0], project = $("imp-project").value.trim();
+    let sa = null;
+    if (file) {
+      try { sa = JSON.parse(await file.text()); } catch (e) { return impMsg("That file is not valid JSON. Choose the .json key file you downloaded.", true); }
+      if (sa.type !== "service_account") return impMsg("That file is not a service-account key. Open Help to see how to create one.", true);
+    }
+    if (!sa && !project) return impMsg("Choose your key file, or enter a project ID.", true);
+    const f = S.foreign, country = S.country;
+    const body = { iso3: country.iso, country: country.name, region_id: f.properties.id, name: f.properties.name, geometry: f.geometry,
+      key: { service_account: sa, project: project || null } };
+    $("imp-go").disabled = true;
+    impMsg("Starting...");
+    let r, j;
+    try {
+      r = await fetch("api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      j = await r.json();
+    } catch (e) { $("imp-go").disabled = false; return impMsg("Could not reach the local server. Is scripts/serve.py still running?", true); }
+    body.key = null;
+    $("imp-key").value = "";
+    if (!r.ok) { $("imp-go").disabled = false; return impMsg(j.error || `Import refused (HTTP ${r.status}).`, true); }
+    impMsg("Downloading and processing. This can take several minutes; you can keep using the map.");
+    pollImport(j.job);
+  }
+  async function pollImport(job) {
+    let j;
+    try { j = await getJSON("api/import/" + job); } catch (e) { setTimeout(() => pollImport(job), 3000); return; }
+    $("imp-log").hidden = !j.log.length;
+    $("imp-log").textContent = j.log.slice(-14).join("\n");
+    $("imp-log").scrollTop = $("imp-log").scrollHeight;
+    if (j.state === "done") {
+      impMsg(`Done. ${plural(j.result.structures, "barn", "barns")} mapped in ${j.result.name}.`);
+      $("imp-go").disabled = false;
+      await addPack(j.result);
+      renderCountries();
+      renderStart();
+      if (S.county === j.result.key && S.foreign) selectForeign(S.foreign);
+      return;
+    }
+    if (j.state === "error") { $("imp-go").disabled = false; impMsg(j.error, true); return; }
+    setTimeout(() => pollImport(job), 1500);
+  }
+
+  function wireWorld() {
+    $("country-btn").addEventListener("click", () => ($("cpop").hidden ? openCountries() : closeCountries()));
+    $("cq").addEventListener("input", renderCountries);
+    $("cq").addEventListener("keydown", (e) => {
+      const lis = [...$("clist2").querySelectorAll("li[role=option]")];
+      if (e.key === "Enter" && lis.length) { e.preventDefault(); const li = lis.find((l) => l.classList.contains("kb")) || lis[0]; selectCountry(li.dataset.iso, li.dataset.name); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!lis.length) return;
+        const i = lis.findIndex((l) => l.classList.contains("kb"));
+        const n = (i + (e.key === "ArrowDown" ? 1 : lis.length - 1) + (i < 0 && e.key === "ArrowUp" ? 1 : 0)) % lis.length;
+        lis.forEach((l, k) => l.classList.toggle("kb", k === n));
+        lis[n].scrollIntoView({ block: "nearest" });
+      }
+    });
+    $("clist2").addEventListener("mousedown", (e) => { const li = e.target.closest("li[role=option]"); if (li) { e.preventDefault(); selectCountry(li.dataset.iso, li.dataset.name); } });
+    document.addEventListener("click", (e) => { if (!e.target.closest(".country")) closeCountries(); });
+    $("county-body").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (b && b.dataset.act === "import") openImport();
+      if (b && b.dataset.act === "help") openDialog("help");
+    });
+    $("help-btn").addEventListener("click", () => openDialog("help"));
+    $("imp-help").addEventListener("click", () => openDialog("help"));
+    $("imp-close").addEventListener("click", () => closeDialog("imp"));
+    $("help-close").addEventListener("click", () => closeDialog("help"));
+    $("scrim").addEventListener("click", () => { closeDialog("help"); closeDialog("imp"); });
+    $("imp-form").addEventListener("submit", startImport);
   }
 
   function renderLegend() {
@@ -489,6 +768,8 @@
     S.pr = pr || fc();
     S.props = pts ? pts.features.map((f) => f.properties) : [];
     S.props.forEach((p) => (S.byId[p.id] = p));
+    S.base = { walls: walls || fc(), roofs: roofs || fc() };
+    getJSON("data/world/countries.json").then((c) => { S.countries = c; renderCountries(); }).catch(() => { S.countries = [["BRA", "Brazil", ""]]; });
     renderStart();
     renderLegend();
     const ready = () => {
@@ -499,6 +780,14 @@
       if (b && S.byId[b]) openCard(b, true);
       if (d && S.byId[d]) placeOutbreak(S.byId[d].lon, S.byId[d].lat, d);
       else if (d) { const [lo, la] = d.split(",").map(Number); if (isFinite(lo) && isFinite(la)) placeOutbreak(lo, la); }
+      loadPacks().then(async () => {
+        const iso = params.get("country");
+        if (iso && iso.toUpperCase() !== "BRA") {
+          const row = (S.countries || []).find((r) => r[0] === iso.toUpperCase());
+          await selectCountry(iso.toUpperCase(), row ? row[1] : iso.toUpperCase());
+        }
+        if (b && !S.selected && S.byId[b]) openCard(b, true);
+      });
     };
     if (map.loaded()) ready(); else map.once("load", ready);
   }
