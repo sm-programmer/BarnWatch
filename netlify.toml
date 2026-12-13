@@ -1,0 +1,17 @@
+# BarnWatch on Netlify: a static site. Imports run in the visitor's browser.
+[build]
+  publish = "viewer"
+
+# Microsoft's building footprints do not allow cross-site reads, so the browser
+# importer reads them through this same-origin path. Only the dataset folder is forwarded.
+[[redirects]]
+  from = "/ms/global-buildings/*"
+  to = "https://minedbuildings.z5.web.core.windows.net/global-buildings/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

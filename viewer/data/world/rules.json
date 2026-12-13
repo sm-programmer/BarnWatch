@@ -1,0 +1,14 @@
+{
+  "barn_like": {"area_m2": [600, 4000], "aspect_ratio_min": 5, "width_m": [8, 25]},
+  "exclude": {"worldcover_class": 50, "density_per_km2_gt": 40, "density_radius_m": 500},
+  "cluster_distance_m": 60,
+  "tier_A": {"min_buildings": 3, "max_orientation_diff_deg": 10, "max_area_ratio": 1.30},
+  "weights": {"n3": 0.25, "n10": 0.15, "area3": 0.15, "group": 0.15, "close": 0.15, "size": 0.15},
+  "levels": [[75, "Severe"], [55, "High"], [35, "Moderate"], [0, "Low"]],
+  "roof_steps": 5,
+  "roof_pitch_deg": 18,
+  "min_confidence": 0.70,
+  "max_area_km2": 25000,
+  "max_google_buildings": 2000000,
+  "google_area_band_m2": [450, 5500]
+}

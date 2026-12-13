@@ -644,17 +644,34 @@
     if (cam) fly(Object.assign(cam, { pitch: has ? 50 : 20, bearing: has ? -12 : 0, duration: 1600, essential: true }));
   }
 
-  /* imported packs: viewer/data/regions/<key>/ written by scripts/serve.py */
+  /* imported packs: built in this browser (import-worker.js) and kept in IndexedDB,
+     plus any shipped with the site in data/regions/<key>/ (written by src/farmfinder/region_import.py) */
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const open = indexedDB.open("barnwatch", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("packs", { keyPath: "entry.key" });
+    open.onerror = () => rej(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("packs", mode), r = fn(tx.objectStore("packs"));
+      tx.oncomplete = () => { open.result.close(); res(r && r.result); };
+      tx.onerror = () => { open.result.close(); rej(tx.error); };
+    };
+  });
   async function loadPacks() {
-    let idx = [];
-    try { idx = await getJSON("data/regions/index.json"); } catch (e) { return; }
-    await Promise.allSettled(idx.map(addPack));
+    const [shipped, local] = await Promise.all([
+      getJSON("data/regions/index.json").catch(() => []),
+      idb("readonly", (s) => s.getAll()).catch(() => []),
+    ]);
+    await Promise.allSettled(shipped.map(addPack));
+    (local || []).forEach((p) => { try { addPackData(p); } catch (e) { /* skip a damaged entry */ } });
     renderCountries();
     renderStart();
   }
   async function addPack(e) {
     const base = `data/regions/${encodeURIComponent(e.key)}/`, v = "?v=" + encodeURIComponent(e.created || "");
     const [st, wa, ro, bd, me] = await Promise.all(["structures.geojson", "walls.geojson", "roofs.geojson", "boundary.geojson", "meta.json"].map((f) => getJSON(base + f + v)));
+    addPackData({ entry: e, structures: st, walls: wa, roofs: ro, boundary: bd, meta: me });
+  }
+  function addPackData({ entry: e, structures: st, walls: wa, roofs: ro, boundary: bd, meta: me }) {
     S.props = S.props.filter((p) => p.county_id !== e.key);
     const props = st.features.map((f) => f.properties);
     props.forEach((p) => { p.label = p.id.split(":").pop(); S.byId[p.id] = p; });
@@ -705,56 +722,55 @@
     $("imp-title").textContent = `${f.properties.name}, ${S.country.name}`;
     $("imp-log").textContent = "";
     $("imp-log").hidden = true;
-    impMsg("");
-    $("imp-go").disabled = false;
+    impMsg(S.importing ? `An import of ${S.importing} is still running. Wait for it to finish.` : "");
+    $("imp-go").disabled = !!S.importing;
     openDialog("imp");
-    let ok = false;
-    try { ok = !!(await getJSON("api/ping")).ok; } catch (e) { ok = false; }
-    $("imp-noserver").hidden = ok;
-    $("imp-form").hidden = !ok;
   }
+  // The import runs in a Web Worker in this browser. The key goes only to Google; it is never stored.
   async function startImport(ev) {
     ev.preventDefault();
-    const file = $("imp-key").files[0], project = $("imp-project").value.trim();
-    let sa = null;
+    if (S.importing) return;
+    const file = $("imp-key").files[0], project = $("imp-project").value.trim(), token = $("imp-token").value.trim();
+    let auth = null;
     if (file) {
+      let sa;
       try { sa = JSON.parse(await file.text()); } catch (e) { return impMsg("That file is not valid JSON. Choose the .json key file you downloaded.", true); }
       if (sa.type !== "service_account") return impMsg("That file is not a service-account key. Open Help to see how to create one.", true);
-    }
-    if (!sa && !project) return impMsg("Choose your key file, or enter a project ID.", true);
+      auth = { sa, project: project || null };
+    } else if (token) {
+      if (!project) return impMsg("An access token also needs your Google Cloud project ID.", true);
+      auth = { token, project };
+    } else return impMsg("Choose your key file, or paste an access token and project ID.", true);
     const f = S.foreign, country = S.country;
-    const body = { iso3: country.iso, country: country.name, region_id: f.properties.id, name: f.properties.name, geometry: f.geometry,
-      key: { service_account: sa, project: project || null } };
+    const req = { iso3: country.iso, country: country.name, region_id: f.properties.id, name: f.properties.name, geometry: f.geometry };
+    const lines = [], w = new Worker("import-worker.js");
+    S.importing = f.properties.name;
     $("imp-go").disabled = true;
-    impMsg("Starting...");
-    let r, j;
-    try {
-      r = await fetch("api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      j = await r.json();
-    } catch (e) { $("imp-go").disabled = false; return impMsg("Could not reach the local server. Is scripts/serve.py still running?", true); }
-    body.key = null;
+    impMsg("Downloading and processing in this browser. This can take several minutes; you can keep using the map, but keep this tab open.");
+    const finish = (msg, err) => { w.terminate(); S.importing = null; $("imp-go").disabled = false; impMsg(msg, err); };
+    w.onmessage = async ({ data: m }) => {
+      if (m.type === "log") {
+        lines.push(m.line);
+        $("imp-log").hidden = false;
+        $("imp-log").textContent = lines.slice(-14).join("\n");
+        $("imp-log").scrollTop = $("imp-log").scrollHeight;
+      } else if (m.type === "error") finish(m.message, true);
+      else if (m.type === "done") {
+        const e = m.pack.entry;
+        let saved = true;
+        try { await idb("readwrite", (s) => s.put(m.pack)); } catch (err) { saved = false; }
+        addPackData(m.pack);
+        finish(`Done. ${plural(e.structures, "barn", "barns")} mapped in ${e.name}.${saved ? "" : " This browser would not save it, so it will be gone after a reload."}`);
+        renderCountries();
+        renderStart();
+        if (S.county === e.key && S.foreign) selectForeign(S.foreign);
+      }
+    };
+    w.onerror = (e) => finish(`The importer stopped: ${e.message || "unknown error"}.`, true);
+    w.postMessage({ req, auth });
+    auth = null;
     $("imp-key").value = "";
-    if (!r.ok) { $("imp-go").disabled = false; return impMsg(j.error || `Import refused (HTTP ${r.status}).`, true); }
-    impMsg("Downloading and processing. This can take several minutes; you can keep using the map.");
-    pollImport(j.job);
-  }
-  async function pollImport(job) {
-    let j;
-    try { j = await getJSON("api/import/" + job); } catch (e) { setTimeout(() => pollImport(job), 3000); return; }
-    $("imp-log").hidden = !j.log.length;
-    $("imp-log").textContent = j.log.slice(-14).join("\n");
-    $("imp-log").scrollTop = $("imp-log").scrollHeight;
-    if (j.state === "done") {
-      impMsg(`Done. ${plural(j.result.structures, "barn", "barns")} mapped in ${j.result.name}.`);
-      $("imp-go").disabled = false;
-      await addPack(j.result);
-      renderCountries();
-      renderStart();
-      if (S.county === j.result.key && S.foreign) selectForeign(S.foreign);
-      return;
-    }
-    if (j.state === "error") { $("imp-go").disabled = false; impMsg(j.error, true); return; }
-    setTimeout(() => pollImport(job), 1500);
+    $("imp-token").value = "";
   }
 
   function wireWorld() {

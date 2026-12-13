@@ -1,0 +1,535 @@
+{
+ "_note": "Earth Engine requests as the Python client (earthengine-api 1.7.56) serializes them; tests/test_worker.py compares the browser importer's requests with these.",
+ "size": {
+  "result": "0",
+  "values": {
+   "1": {
+    "constantValue": [
+     1,
+     2
+    ]
+   },
+   "0": {
+    "functionInvocationValue": {
+     "functionName": "Collection.size",
+     "arguments": {
+      "collection": {
+       "functionInvocationValue": {
+        "functionName": "Collection.filter",
+        "arguments": {
+         "collection": {
+          "functionInvocationValue": {
+           "functionName": "Collection.filter",
+           "arguments": {
+            "collection": {
+             "functionInvocationValue": {
+              "functionName": "Collection.loadTable",
+              "arguments": {
+               "tableId": {
+                "constantValue": "GOOGLE/Research/open-buildings/v3/polygons"
+               }
+              }
+             }
+            },
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.intersects",
+              "arguments": {
+               "leftField": {
+                "constantValue": ".all"
+               },
+               "rightValue": {
+                "functionInvocationValue": {
+                 "functionName": "Feature",
+                 "arguments": {
+                  "geometry": {
+                   "functionInvocationValue": {
+                    "functionName": "GeometryConstructors.Polygon",
+                    "arguments": {
+                     "coordinates": {
+                      "arrayValue": {
+                       "values": [
+                        {
+                         "arrayValue": {
+                          "values": [
+                           {
+                            "valueReference": "1"
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             2
+                            ]
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             4
+                            ]
+                           },
+                           {
+                            "valueReference": "1"
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "filter": {
+          "functionInvocationValue": {
+           "functionName": "Filter.not",
+           "arguments": {
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.lessThan",
+              "arguments": {
+               "leftField": {
+                "constantValue": "confidence"
+               },
+               "rightValue": {
+                "constantValue": 0.7
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "positions": {
+  "result": "0",
+  "values": {
+   "1": {
+    "functionInvocationValue": {
+     "functionName": "Feature",
+     "arguments": {
+      "metadata": {
+       "dictionaryValue": {
+        "values": {
+         "c": {
+          "functionInvocationValue": {
+           "functionName": "Geometry.coordinates",
+           "arguments": {
+            "geometry": {
+             "functionInvocationValue": {
+              "functionName": "Geometry.centroid",
+              "arguments": {
+               "geometry": {
+                "functionInvocationValue": {
+                 "functionName": "Feature.geometry",
+                 "arguments": {
+                  "feature": {
+                   "argumentReference": "_MAPPING_VAR_0_0"
+                  }
+                 }
+                }
+               },
+               "maxError": {
+                "functionInvocationValue": {
+                 "functionName": "ErrorMargin",
+                 "arguments": {
+                  "value": {
+                   "constantValue": 1
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "2": {
+    "constantValue": [
+     1,
+     2
+    ]
+   },
+   "0": {
+    "functionInvocationValue": {
+     "functionName": "Collection.map",
+     "arguments": {
+      "baseAlgorithm": {
+       "functionDefinitionValue": {
+        "argumentNames": [
+         "_MAPPING_VAR_0_0"
+        ],
+        "body": "1"
+       }
+      },
+      "collection": {
+       "functionInvocationValue": {
+        "functionName": "Collection.filter",
+        "arguments": {
+         "collection": {
+          "functionInvocationValue": {
+           "functionName": "Collection.filter",
+           "arguments": {
+            "collection": {
+             "functionInvocationValue": {
+              "functionName": "Collection.loadTable",
+              "arguments": {
+               "tableId": {
+                "constantValue": "GOOGLE/Research/open-buildings/v3/polygons"
+               }
+              }
+             }
+            },
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.intersects",
+              "arguments": {
+               "leftField": {
+                "constantValue": ".all"
+               },
+               "rightValue": {
+                "functionInvocationValue": {
+                 "functionName": "Feature",
+                 "arguments": {
+                  "geometry": {
+                   "functionInvocationValue": {
+                    "functionName": "GeometryConstructors.Polygon",
+                    "arguments": {
+                     "coordinates": {
+                      "arrayValue": {
+                       "values": [
+                        {
+                         "arrayValue": {
+                          "values": [
+                           {
+                            "valueReference": "2"
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             2
+                            ]
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             4
+                            ]
+                           },
+                           {
+                            "valueReference": "2"
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "filter": {
+          "functionInvocationValue": {
+           "functionName": "Filter.not",
+           "arguments": {
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.lessThan",
+              "arguments": {
+               "leftField": {
+                "constantValue": "confidence"
+               },
+               "rightValue": {
+                "constantValue": 0.7
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "outlines": {
+  "result": "0",
+  "values": {
+   "1": {
+    "constantValue": [
+     1,
+     2
+    ]
+   },
+   "0": {
+    "functionInvocationValue": {
+     "functionName": "Collection.filter",
+     "arguments": {
+      "collection": {
+       "functionInvocationValue": {
+        "functionName": "Collection.filter",
+        "arguments": {
+         "collection": {
+          "functionInvocationValue": {
+           "functionName": "Collection.filter",
+           "arguments": {
+            "collection": {
+             "functionInvocationValue": {
+              "functionName": "Collection.loadTable",
+              "arguments": {
+               "tableId": {
+                "constantValue": "GOOGLE/Research/open-buildings/v3/polygons"
+               }
+              }
+             }
+            },
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.intersects",
+              "arguments": {
+               "leftField": {
+                "constantValue": ".all"
+               },
+               "rightValue": {
+                "functionInvocationValue": {
+                 "functionName": "Feature",
+                 "arguments": {
+                  "geometry": {
+                   "functionInvocationValue": {
+                    "functionName": "GeometryConstructors.Polygon",
+                    "arguments": {
+                     "coordinates": {
+                      "arrayValue": {
+                       "values": [
+                        {
+                         "arrayValue": {
+                          "values": [
+                           {
+                            "valueReference": "1"
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             2
+                            ]
+                           },
+                           {
+                            "constantValue": [
+                             3,
+                             4
+                            ]
+                           },
+                           {
+                            "valueReference": "1"
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "filter": {
+          "functionInvocationValue": {
+           "functionName": "Filter.not",
+           "arguments": {
+            "filter": {
+             "functionInvocationValue": {
+              "functionName": "Filter.lessThan",
+              "arguments": {
+               "leftField": {
+                "constantValue": "confidence"
+               },
+               "rightValue": {
+                "constantValue": 0.7
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "filter": {
+       "functionInvocationValue": {
+        "functionName": "Filter.rangeContains",
+        "arguments": {
+         "field": {
+          "constantValue": "area_in_meters"
+         },
+         "maxValue": {
+          "constantValue": 5500
+         },
+         "minValue": {
+          "constantValue": 450
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "landcover": {
+  "result": "0",
+  "values": {
+   "0": {
+    "functionInvocationValue": {
+     "functionName": "Image.reduceRegions",
+     "arguments": {
+      "collection": {
+       "functionInvocationValue": {
+        "functionName": "Collection",
+        "arguments": {
+         "features": {
+          "arrayValue": {
+           "values": [
+            {
+             "functionInvocationValue": {
+              "functionName": "Feature",
+              "arguments": {
+               "geometry": {
+                "functionInvocationValue": {
+                 "functionName": "GeometryConstructors.Point",
+                 "arguments": {
+                  "coordinates": {
+                   "constantValue": [
+                    1.5,
+                    2.5
+                   ]
+                  }
+                 }
+                }
+               },
+               "metadata": {
+                "constantValue": {
+                 "i": 0
+                }
+               }
+              }
+             }
+            },
+            {
+             "functionInvocationValue": {
+              "functionName": "Feature",
+              "arguments": {
+               "geometry": {
+                "functionInvocationValue": {
+                 "functionName": "GeometryConstructors.Point",
+                 "arguments": {
+                  "coordinates": {
+                   "constantValue": [
+                    1.6,
+                    2.6
+                   ]
+                  }
+                 }
+                }
+               },
+               "metadata": {
+                "constantValue": {
+                 "i": 1
+                }
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "image": {
+       "functionInvocationValue": {
+        "functionName": "Image.select",
+        "arguments": {
+         "bandSelectors": {
+          "constantValue": [
+           "Map"
+          ]
+         },
+         "input": {
+          "functionInvocationValue": {
+           "functionName": "Collection.first",
+           "arguments": {
+            "collection": {
+             "functionInvocationValue": {
+              "functionName": "ImageCollection.load",
+              "arguments": {
+               "id": {
+                "constantValue": "ESA/WorldCover/v200"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "reducer": {
+       "functionInvocationValue": {
+        "functionName": "Reducer.first",
+        "arguments": {}
+       }
+      },
+      "scale": {
+       "constantValue": 10
+      }
+     }
+    }
+   }
+  }
+ }
+}

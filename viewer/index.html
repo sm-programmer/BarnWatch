@@ -102,16 +102,12 @@
   <h2 id="imp-h">Import data</h2>
   <p class="dtitle" id="imp-title"></p>
   <p class="hint">Downloads the building outlines and land cover for this county, finds barn-like structures with the same rules used for every mapped county, and scores their threat levels. Counties up to 25,000 km&sup2;. Large or built-up counties take longer.</p>
-  <div id="imp-noserver" class="empty" hidden>
-    Importing runs on this computer through the app's local server, which is not running. Close this page, open a terminal in the project folder and run
-    <code>.venv/Scripts/python scripts/serve.py</code>
-    then open <span class="mono">http://localhost:8000</span>. Open Help for the full steps.
-  </div>
-  <form id="imp-form" hidden>
+  <form id="imp-form">
     <label class="fld"><span>Earth Engine key file (.json)</span><input id="imp-key" type="file" accept=".json,application/json"></label>
-    <div class="or">or, if you have signed in to Earth Engine on this computer</div>
-    <label class="fld"><span>Google Cloud project ID</span><input id="imp-project" type="text" autocomplete="off" spellcheck="false" placeholder="my-project-123"></label>
-    <p class="hint">The key is sent only to the server on this computer, used for this download and then discarded. It is never saved.</p>
+    <div class="or">or, with the Google Cloud CLI</div>
+    <label class="fld"><span>Access token</span><input id="imp-token" type="password" autocomplete="off" spellcheck="false" placeholder="output of gcloud auth print-access-token"></label>
+    <label class="fld"><span>Google Cloud project ID <small>(needed with a token; optional with a key file)</small></span><input id="imp-project" type="text" autocomplete="off" spellcheck="false" placeholder="my-project-123"></label>
+    <p class="hint">The import runs in this browser. Your key is sent only to Google, used for this download and then dropped; it is never saved or sent to BarnWatch. The finished county is saved in this browser.</p>
     <div class="simbtns"><button class="btn primary" id="imp-go" type="submit">Download and build</button><button class="btn" data-help="key" type="button">How to get an API key</button></div>
   </form>
   <p class="imsg" id="imp-msg" role="status" hidden></p>
@@ -131,20 +127,20 @@
   <div role="tabpanel" id="hp-import" aria-labelledby="tab-import">
     <p class="lead">Importing maps the barns of one county. The app downloads public building outlines and land cover for it, finds barn-like buildings and scores their threat levels the same way as every other mapped county.</p>
     <ol class="steps">
-      <li><b>Start the app with its local server.</b> In a terminal in the project folder run <code>.venv/Scripts/python scripts/serve.py</code> and open <span class="mono">http://localhost:8000</span>. Importing does not work when the page is opened any other way.</li>
       <li><b>Pick the country</b> with the button left of the search bar. The map moves to it.</li>
       <li><b>Pick a county.</b> Click the search bar to list every county, district or province of that country, type to filter the list, or click one on the map.</li>
-      <li><b>Choose Import data</b> on the county's panel. Add your Earth Engine key file, or your project ID if you have signed in to Earth Engine on this computer, then choose Download and build. No key yet? Open <button class="linkbtn" data-help="key">How to get an API key</button>.</li>
-      <li><b>Wait for it to finish.</b> Progress appears as a log in the import panel. A county of a few hundred km&sup2; takes under a minute; large or crowded ones take several minutes. You can keep using the map.</li>
-      <li><b>Explore.</b> The county's barns appear in 3D with threat cards and the outbreak scenario. The county is listed first, marked Barns mapped, in the search bar, and it stays after you reload.</li>
+      <li><b>Choose Import data</b> on the county's panel. Add your Earth Engine key file, then choose Download and build. No key yet? Open <button class="linkbtn" data-help="key">How to get an API key</button>.</li>
+      <li><b>Wait for it to finish.</b> The import runs in your browser, and progress appears as a log in the import panel. A county of a few hundred km&sup2; takes about a minute; large or crowded ones take several minutes. You can keep using the map, but keep the tab open.</li>
+      <li><b>Explore.</b> The county's barns appear in 3D with threat cards and the outbreak scenario. The county is listed first, marked Barns mapped, in the search bar. It is saved in this browser, so it is still there after a reload, but not on other devices.</li>
     </ol>
+    <p class="hint"><b>Privacy:</b> your key goes only to Google, is used for this one import and is never saved. Building outlines come from Google and Microsoft; Microsoft's are read through this site because their server does not allow direct reads from web pages.</p>
     <p class="hint"><b>Good to know:</b> counties up to 25,000 km&sup2; can be imported. Building outlines exist for most of the world, with the most detail in Africa, Latin America and South and Southeast Asia. Threat levels in an imported county are ranked against the barns of that county only. Outbreak records appear only where they have been loaded.</p>
     <p class="hint"><b>If it finds no barns:</b> built-up, forested or very dry counties often have none that match the barn rules. Try a farming county next to it.</p>
-    <p class="hint"><b>If it fails:</b> very large or crowded counties can hit download limits; try a smaller one. Key errors are covered in How to get an API key.</p>
+    <p class="hint"><b>If it fails:</b> very large or crowded counties can hit download or memory limits; try a smaller one. Key errors are covered in How to get an API key. To remove imported counties, clear this site's data in your browser settings.</p>
   </div>
 
   <div role="tabpanel" id="hp-key" aria-labelledby="tab-key" hidden>
-    <p class="lead">The import reads public data through Google Earth Engine, which needs a free key to know who is asking. The key is used only for downloads and is never saved by the app.</p>
+    <p class="lead">The import reads public data through Google Earth Engine, which needs a free key to know who is asking. Your browser sends the key only to Google; it is used for the download and never saved.</p>
     <ol class="steps">
       <li><b>Register for Earth Engine.</b> Go to <a href="https://code.earthengine.google.com/register" target="_blank" rel="noopener">code.earthengine.google.com/register</a>, sign in with a Google account and register a Google Cloud project for noncommercial or research use. It is free. Note the project ID.</li>
       <li><b>Turn on the Earth Engine API</b> for that project at <a href="https://console.cloud.google.com/apis/library/earthengine.googleapis.com" target="_blank" rel="noopener">console.cloud.google.com</a>.</li>
@@ -152,7 +148,7 @@
       <li><b>Download its key.</b> Open the service account, go to Keys, choose Add key, then Create new key, then JSON. A .json file downloads. Keep it private, like a password.</li>
       <li><b>Use it.</b> In the import panel, choose the .json file under Earth Engine key file.</li>
     </ol>
-    <p class="hint"><b>Shortcut:</b> if you have already run <code>earthengine authenticate</code> on this computer, skip steps 3 to 5 and enter your project ID in the import panel instead of a key file.</p>
+    <p class="hint"><b>Shortcut:</b> if you use the Google Cloud CLI with an account registered for Earth Engine, skip steps 3 to 5. Run <code>gcloud auth print-access-token</code> and paste the result, with your project ID, into the import panel. The token works for one hour.</p>
     <p class="hint"><b>If the key is refused:</b> the project is usually not registered for Earth Engine, the API is off, or the service account lacks the two roles. Registration can take a few minutes to take effect.</p>
   </div>
 </article>

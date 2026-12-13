@@ -35,8 +35,14 @@ python -m venv .venv
 set EE_PROJECT=awesome-flash-510515-b6
 make all            # or run the commands in the Makefile one by one
 .venv/Scripts/python scripts/build_app_data.py
-.venv/Scripts/python scripts/serve.py   # then open http://localhost:8000/ (also runs county imports)
+.venv/Scripts/python scripts/serve.py   # then open http://localhost:8000/
 ```
+
+`scripts/serve.py` serves `viewer/` the way Netlify does, including the `/ms/` route that imports need. Plain `http.server` works for everything except importing.
+
+## Deploy
+
+The site is static and needs no backend. `netlify.toml` publishes `viewer/` and adds one proxy route, `/ms/global-buildings/*`, to Microsoft's footprint server, which does not allow cross-site reads. Connect the repository in Netlify; no build command is needed.
 
 `make` targets: `test`, `candidates`, `check-regression`, `viewer-data`, `viewer-test`, `viewer-serve`, `all`.
 
@@ -71,13 +77,17 @@ Outside Brazil the side panel holds the import steps and opens the help panel, w
 
 Barns are shipped for Brazil only. Any other county can be imported from its county page with **Import data**:
 
-- Run the app with `scripts/serve.py`, not `http.server`. It serves `viewer/` on 127.0.0.1 and adds a small import API. It refuses requests from other websites.
-- The user gives a Google Earth Engine service-account key (.json), or a project ID on a machine that has run `earthengine authenticate`. The **?** button in the top bar explains how to get one. The key stays in memory for that one job and is never written to disk or logged.
-- `src/farmfinder/region_import.py` downloads the county's Google Open Buildings footprints (Earth Engine) and Microsoft footprints (public manifest), applies the frozen `config.yaml` rules in the county's UTM zone, merges the sources, scores the barns and builds 3D geometry with the same functions as the Brazil app. It writes `viewer/data/regions/<key>/` and `index.json` (gitignored); the map loads them on start.
+- **It runs in the visitor's browser.** `viewer/import-worker.js` runs in a Web Worker, so the map stays responsive. It reads Google Open Buildings footprints and WorldCover land cover from the Earth Engine REST API, and Microsoft footprints through the `/ms/` route. `viewer/import-core.js` applies the frozen rules in the county's UTM zone, merges the sources, scores the barns and builds 3D geometry.
+- **Key.** The user gives a Google Earth Engine service-account key (.json). The browser signs a token request with it (Web Crypto) and sends it only to Google. Users of the Google Cloud CLI can paste an access token and project ID instead. The key is never stored or sent anywhere else. The **?** button in the top bar explains how to get one.
+- **Storage.** A finished county is saved in the browser (IndexedDB) and loads on every visit from that browser. It is not shared between devices. Packs placed in `viewer/data/regions/` with an `index.json` (gitignored) are also loaded, for shipping imported counties with the site.
+- **Same results as Python.** `src/farmfinder/region_import.py` is the reference implementation, and `import-core.js` is a line-for-line port. Tests check the two agree:
+  - `tests/test_import_parity.py` runs both on the same synthetic county: the same barns, ids, groups, levels and counts, scores within 0.1.
+  - `tests/test_worker.py` checks the Earth Engine requests against the Python client's (`tests/data/ee_expressions.json`), and the service-account signature.
+  - `viewer/data/world/rules.json` holds the rules for the browser, and a test checks it against `config.yaml`.
 - Differences from the Brazil pipeline are listed in each pack's `meta.json`: Google density uses Earth Engine centroids, land cover is sampled only for barn-shaped footprints outside dense areas, Google footprints need confidence of at least 0.70, invalid footprints are skipped and counted. Threat levels rank barns within the imported county only. Outbreak records are shown for Brazil only.
-- Limits: counties up to 25,000 km² and 2,000,000 Google buildings.
+- Limits: counties up to 25,000 km² and 2,000,000 Google buildings. Very large or crowded counties can run out of browser memory.
 
-Tested end to end on Naranjal, Paraguay (632 km²): 16 structures in about 10 s, with 5 cross-source duplicates merged.
+Tested on Naranjal, Paraguay (632 km²): the Python importer gave 16 structures in about 10 s, with 5 cross-source duplicates merged. The browser code downloads the same 16,805 Microsoft footprints, identical one for one, in about 3 s.
 
 Source credits sit behind the map's "i" button. The footprint licences (CC BY 4.0 and ODbL) and the imagery terms require them.
 

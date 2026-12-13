@@ -22,6 +22,6 @@ viewer-test:
 
 viewer-serve:
 	$(PY) scripts/build_app_data.py
-	cd viewer && ../$(PY) -m http.server 8000
+	$(PY) scripts/serve.py --port 8000
 
 all: test candidates check-regression viewer-data viewer-test
